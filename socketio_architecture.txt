@@ -1,0 +1,40 @@
+# Socket.IO Real-time Architecture for FOMO
+
+This document explains how real-time functionality (messaging, status, read receipts, and collaboration notifications) is implemented using WebSockets (Socket.IO).
+
+## 1. Backend Architecture (socket.controller.js & index.js)
+
+The Node.js (Express) server was upgraded to attach a Socket.IO server to the HTTP instance. This allows both REST API requests and WebSocket connections over the same port.
+
+### Connection & Authentication
+- When a client connects, the socket performs authentication. It extracts the JWT token from `socket.handshake.auth.token` and verifies it using `jsonwebtoken`.
+- If successful, the user is authenticated, and the server maps `userId -> socket.id`. This is used to track "Online Status".
+
+### Room Management
+Rooms in Socket.IO are used to broadcast messages to a specific subset of connected users.
+- **Personal Rooms (`user_${userId}`)**: Every user automatically joins a room matching their own user ID. This is used for sending targeted real-time notifications (e.g., "User X wants to collaborate with you").
+- **Project Rooms (`project_${projectId}`)**: When a user opens a collaboration workspace on the frontend, they emit a `join_project_room` event. The server places them in a room for that specific project. All chat messages, task updates, and activities for that project are broadcasted to this room.
+
+### Real-Time Events
+- **`user_status_change`**: Emitted when a user connects or disconnects, allowing the frontend to show green "online" dots.
+- **`send_message`**: Sent by a client when posting a chat message. The server saves it to the PostgreSQL database, then broadcasts `receive_message` to the `project_${projectId}` room.
+- **`mark_message_read`**: Sent by a client when a message becomes visible in the viewport. The server updates the `read_by` array in PostgreSQL, then broadcasts `message_read` so others see the read receipts instantly.
+- **`task_update` & `activity_update`**: Whenever a Kanban task is moved or an activity happens, the event is relayed to the project room so all collaborators see the change without refreshing.
+
+## 2. Frontend Architecture (SocketContext & UI)
+
+### SocketContext
+We introduced `SocketContext.jsx` in the frontend. It wraps the entire application (`App.jsx`).
+- It automatically connects to the WebSocket server if the user is authenticated (using `AuthContext`).
+- It provides a global `socket` object, an `onlineUsers` map, and a `notifications` array to any React component that needs them.
+
+### Real-Time Features on the Frontend
+- **MainLayout.jsx (Notifications)**: Listens for `collaboration_request` on the socket. When received, it displays a Toast notification anywhere in the app instantly.
+- **CollaborationsPage.jsx**: 
+  - Listens to `receive_message` to append new messages to the chat box instantly.
+  - Listens to `message_read` to update double-ticks (like WhatsApp).
+  - Listens to `task_update` to instantly move Kanban cards when another user moves them.
+  - Checks the `onlineUsers` context to show who is currently active in the workspace.
+- **Read Receipts**: We use an IntersectionObserver (or simple on-render logic depending on the UI) to detect when an unread message from someone else is visible, emitting `mark_message_read` automatically.
+
+By separating standard CRUD data fetching (REST) from real-time events (Socket.IO), the app remains robust (falling back to REST/LocalStorage if websockets fail) while offering a seamless, "human-made" live experience.

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useSocket } from "../context/SocketContext";
 import Avatar from "../components/Avatar";
 import PostCard from "../components/PostCard";
 
@@ -22,7 +23,104 @@ const getAge = (dobString) => {
 
 export default function ProfilePage() {
   const { user: authUser, token } = useAuth();
+  const { socket } = useSocket() || {};
   const { username } = useParams();
+  const navigate = useNavigate();
+  const [collabRequested, setCollabRequested] = useState(false);
+  const [showCollabModal, setShowCollabModal] = useState(false);
+  const [myProjects, setMyProjects] = useState([]);
+
+  useEffect(() => {
+    if (showCollabModal && token) {
+      fetch(`${API}/collaborations`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+        .then(r => {
+          if (r.ok) return r.json();
+          throw new Error();
+        })
+        .then(data => {
+          setMyProjects(data.active || []);
+        })
+        .catch(() => {
+          const saved = localStorage.getItem("collab_projects");
+          if (saved) {
+            setMyProjects(JSON.parse(saved).filter(p => !p.status || p.status === 'active'));
+          } else {
+            setMyProjects([]);
+          }
+        });
+    }
+  }, [showCollabModal, token]);
+
+  const handleRequestCollabClick = () => {
+    if (collabRequested) {
+      setCollabRequested(false);
+      return;
+    }
+    setShowCollabModal(true);
+  };
+
+  const handleSelectCollabProject = (project) => {
+    setCollabRequested(true);
+    setShowCollabModal(false);
+
+    fetch(`${API}/collaborations/${project.id}/invite`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ username: profile.username })
+    })
+      .then(res => {
+        if (!res.ok) throw new Error();
+        if (socket && profile.user_id) {
+          socket.emit('send_collaboration_request', {
+            targetUserId: profile.user_id,
+            project: { id: project.id, title: project.title },
+            sender: { username: authUser.username, name: authUser.name }
+          });
+        }
+      })
+      .catch(() => {
+        try {
+          const saved = localStorage.getItem("collab_projects");
+          if (saved) {
+            const list = JSON.parse(saved);
+            const updated = list.map(p => {
+              if (p.id === project.id) {
+                const alreadyIn = p.members?.some(m => m.username === profile.username);
+                if (alreadyIn) return p;
+                return {
+                  ...p,
+                  members: [...(p.members || []), {
+                    name: profile.name,
+                    username: profile.username,
+                    avatar_url: profile.avatar_url || "",
+                    role: "Collaborator",
+                    status: "pending"
+                  }],
+                  timeline: [
+                    ...(p.timeline || []),
+                    {
+                      id: Date.now(),
+                      type: "join",
+                      text: `Sent collaboration invite to ${profile.name} (@${profile.username})`,
+                      time: "Just now"
+                    }
+                  ]
+                };
+              }
+              return p;
+            });
+            localStorage.setItem("collab_projects", JSON.stringify(updated));
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      });
+  };
 
   const [activeTab, setActiveTab] = useState("Profile");
   const [profile, setProfile] = useState(null);
@@ -182,7 +280,18 @@ export default function ProfilePage() {
               className={`px-5 py-2 text-sm font-semibold rounded-lg border transition-colors ${profile.isFollowing ? "border-brand-500 text-brand-400 bg-brand-500/10 hover:bg-brand-500/20" : "bg-brand-500 border-brand-500 text-white hover:bg-brand-600"}`}>
               {profile.isFollowing ? "Following" : "Follow"}
             </button>
-            <button className="px-5 py-2 text-sm font-semibold rounded-lg border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors">Message</button>
+            <button 
+              onClick={() => navigate("/messages")}
+              className="px-5 py-2 text-sm font-semibold rounded-lg border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors"
+            >
+              Message
+            </button>
+            <button 
+              onClick={handleRequestCollabClick}
+              className={`px-5 py-2 text-sm font-semibold rounded-lg border transition-colors ${collabRequested ? "bg-success/10 border-success text-success" : "border-brand-500 text-brand-400 hover:bg-brand-500/10"}`}
+            >
+              {collabRequested ? "Collaboration Requested" : "Request Collaboration"}
+            </button>
           </div>
         )}
 
@@ -209,6 +318,54 @@ export default function ProfilePage() {
       </div>
 
       {renderTabContent()}
+
+      {showCollabModal && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/60 z-50 p-4 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-xl max-w-md w-full p-6 space-y-4 shadow-lg">
+            <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2.5">
+              <h3 className="text-sm font-bold text-[var(--text-primary)]">Select Project to Collaborate</h3>
+              <button 
+                onClick={() => setShowCollabModal(false)}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Invite <span className="font-bold text-[var(--text-primary)]">{profile.name} (@{profile.username})</span> to collaborate on one of your active projects:
+            </p>
+
+            {myProjects.length === 0 ? (
+              <div className="p-4 bg-[var(--surface-secondary)]/50 border border-dashed border-[var(--border-default)] rounded-lg text-center space-y-2">
+                <p className="text-xs text-danger font-semibold">You have no active projects created.</p>
+                <p className="text-[10px] text-[var(--text-muted)]">Please create a project first in the Collaborations panel to request collaboration.</p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto">
+                {myProjects.map(proj => (
+                  <button
+                    key={proj.id}
+                    onClick={() => handleSelectCollabProject(proj)}
+                    className="w-full text-left p-3 border border-[var(--border-default)] hover:border-brand-500 hover:bg-brand-500/5 rounded-lg text-xs font-semibold text-[var(--text-primary)] transition-all block"
+                  >
+                    {proj.title}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setShowCollabModal(false)}
+                className="px-4 py-1.5 border border-[var(--border-default)] text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-secondary)] rounded-md"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

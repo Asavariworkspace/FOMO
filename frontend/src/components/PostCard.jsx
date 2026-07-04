@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Avatar from "./Avatar";
 
@@ -12,9 +12,54 @@ const TYPE_LABELS = {
 
 
 
-function CommentNode({ comment, onReplySubmitted }) {
+function CommentNode({ comment, onReplySubmitted, onDeleteComment }) {
+  const { token, user } = useAuth();
   const [showReplyForm, setShowReplyForm] = useState(false);
   const [replyText, setReplyText] = useState("");
+  const [commentLiked, setCommentLiked] = useState(comment.is_liked || false);
+  const [commentLikes, setCommentLikes] = useState(Number(comment.likes_count) || 0);
+
+  const [showReportForm, setShowReportForm] = useState(false);
+  const [reportReason, setReportReason] = useState("");
+  const [reportStatus, setReportStatus] = useState("");
+
+  const handleLikeComment = async () => {
+    try {
+      const res = await fetch(`${API}/comments/${comment.id}/like`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCommentLiked(data.is_liked);
+        setCommentLikes(data.likesCount);
+      }
+    } catch {}
+  };
+
+  const handleReportSubmit = async () => {
+    if (!reportReason.trim()) return;
+    try {
+      const res = await fetch(`${API}/comments/${comment.id}/report`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ reason: reportReason })
+      });
+      if (res.ok) {
+        setReportStatus("Reported");
+        setReportReason("");
+        setTimeout(() => {
+          setShowReportForm(false);
+          setReportStatus("");
+        }, 1500);
+      }
+    } catch {
+      setReportStatus("Failed");
+    }
+  };
 
   const handleReplySubmit = () => {
     if (!replyText.trim()) return;
@@ -23,26 +68,76 @@ function CommentNode({ comment, onReplySubmitted }) {
     setShowReplyForm(false);
   };
 
+  const isOwn = user?.username === comment.user?.username;
+
   return (
     <div className="pl-4 border-l border-[var(--border-default)] mt-3">
       <div className="flex items-start gap-2.5">
-        <Avatar name={comment.user?.name} src={comment.user?.avatar_url} size="sm" />
+        <Link to={`/profile/${comment.user?.username}`}>
+          <Avatar name={comment.user?.name} src={comment.user?.avatar_url} size="sm" />
+        </Link>
         <div className="flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-[var(--text-primary)]">{comment.user?.name}</span>
-            <span className="text-[10px] text-[var(--text-muted)]">@{comment.user?.username} · {new Date(comment.created_at).toLocaleDateString()}</span>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <Link to={`/profile/${comment.user?.username}`} className="text-xs font-semibold text-[var(--text-primary)] hover:underline cursor-pointer">
+              {comment.user?.name}
+            </Link>
+            <Link to={`/profile/${comment.user?.username}`} className="text-[10px] text-[var(--text-muted)] hover:underline cursor-pointer">
+              @{comment.user?.username}
+            </Link>
+            <span className="text-[10px] text-[var(--text-muted)]"> · {new Date(comment.created_at).toLocaleDateString()}</span>
           </div>
           <p className="text-xs text-[var(--text-secondary)] mt-1">{comment.content}</p>
-          <div className="flex items-center gap-3 mt-1.5">
-            <button className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-secondary)]">Like</button>
+          <div className="flex items-center gap-3.5 mt-1.5">
+            <button 
+              onClick={handleLikeComment}
+              className={`flex items-center gap-1 text-[10px] transition-colors ${commentLiked ? "font-bold text-[#ff4500]" : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"}`}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill={commentLiked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+              <span>{commentLikes}</span>
+            </button>
             <button 
               onClick={() => setShowReplyForm(!showReplyForm)}
               className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
             >
               Reply
             </button>
+            {isOwn ? (
+              <button 
+                onClick={() => onDeleteComment(comment.id)}
+                className="text-[10px] text-[var(--text-muted)] hover:text-danger transition-colors"
+                title="Delete comment"
+              >
+                Delete
+              </button>
+            ) : (
+              <button 
+                onClick={() => setShowReportForm(!showReportForm)}
+                className="text-[10px] text-[var(--text-muted)] hover:text-danger transition-colors"
+                title="Report comment"
+              >
+                {reportStatus || "Report"}
+              </button>
+            )}
           </div>
           
+          {showReportForm && (
+            <div className="flex gap-2 mt-2 max-w-md">
+              <input 
+                type="text"
+                value={reportReason}
+                onChange={e => setReportReason(e.target.value)}
+                placeholder="Reason for report..."
+                className="flex-1 text-[10px] bg-[var(--surface-secondary)] border border-[var(--border-default)] rounded p-1 text-[var(--text-primary)] focus:outline-none focus:border-red-500"
+              />
+              <button 
+                onClick={handleReportSubmit}
+                className="px-2.5 py-1 bg-danger text-white rounded text-[10px] font-semibold hover:bg-red-600 transition-colors"
+              >
+                Submit
+              </button>
+            </div>
+          )}
+
           {showReplyForm && (
             <div className="flex gap-2 mt-2 max-w-md">
               <input 
@@ -62,7 +157,12 @@ function CommentNode({ comment, onReplySubmitted }) {
           )}
 
           {comment.replies && comment.replies.map(reply => (
-            <CommentNode key={reply.id} comment={reply} onReplySubmitted={onReplySubmitted} />
+            <CommentNode 
+              key={reply.id} 
+              comment={reply} 
+              onReplySubmitted={onReplySubmitted} 
+              onDeleteComment={onDeleteComment}
+            />
           ))}
         </div>
       </div>
@@ -73,6 +173,7 @@ function CommentNode({ comment, onReplySubmitted }) {
 function PostCard({ post, onTagClick, onDeletePost }) {
   const { token, user } = useAuth();
   const navigate = useNavigate();
+  const postCardRef = useRef(null);
 
   const handleTagClick = (tag) => {
     if (onTagClick) {
@@ -91,6 +192,21 @@ function PostCard({ post, onTagClick, onDeletePost }) {
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsCount, setCommentsCount] = useState(Number(post.comments) || 0);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (postCardRef.current && !postCardRef.current.contains(event.target)) {
+        setCommentsExpanded(false);
+        setShareOpen(false);
+        setReportOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
   const [newCommentText, setNewCommentText] = useState("");
 
   // Modals & Panels
@@ -99,6 +215,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState("");
   const [reportStatus, setReportStatus] = useState("");
+  const [reportType, setReportType] = useState("post");
 
   const viewSent = useRef(false);
   const type = TYPE_LABELS[post.type] || TYPE_LABELS.post;
@@ -195,6 +312,21 @@ function PostCard({ post, onTagClick, onDeletePost }) {
       if (res.ok) {
         if (!contentOverride) setNewCommentText("");
         fetchComments();
+        setCommentsCount(prev => prev + 1);
+      }
+    } catch {}
+  };
+
+  const deleteComment = async (commentId) => {
+    if (!window.confirm("Delete this comment?")) return;
+    try {
+      const res = await fetch(`${API}/comments/${commentId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        fetchComments();
+        setCommentsCount(prev => Math.max(0, prev - 1));
       }
     } catch {}
   };
@@ -209,8 +341,12 @@ function PostCard({ post, onTagClick, onDeletePost }) {
     e.preventDefault();
     if (!reportReason.trim()) return;
 
+    const endpoint = reportType === "user" 
+      ? `${API}/profile/${post.user?.username}/report` 
+      : `${API}/posts/${post.id}/report`;
+
     try {
-      const res = await fetch(`${API}/posts/${post.id}/report`, {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -219,7 +355,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
         body: JSON.stringify({ reason: reportReason })
       });
       if (res.ok) {
-        setReportStatus("Thank you. Post reported.");
+        setReportStatus("Thank you. Reported.");
         setReportReason("");
         setTimeout(() => {
           setReportOpen(false);
@@ -230,15 +366,22 @@ function PostCard({ post, onTagClick, onDeletePost }) {
   };
 
   return (
-    <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md p-4 flex flex-col gap-3 hover:border-[var(--border-strong)] transition-colors relative">
+    <div ref={postCardRef} className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md p-4 flex flex-col gap-3 hover:border-[var(--border-strong)] transition-colors relative">
       
       {/* Post Header */}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-2.5">
-          <Avatar name={post.user?.name} src={post.user?.avatar_url} />
+          <Link to={`/profile/${post.user?.username}`}>
+            <Avatar name={post.user?.name} src={post.user?.avatar_url} />
+          </Link>
           <div>
-            <p className="text-sm font-medium text-[var(--text-primary)]">{post.user?.name}</p>
-            <p className="text-xs text-[var(--text-muted)]">@{post.user?.username} · {new Date(post.time).toLocaleDateString()}</p>
+            <Link to={`/profile/${post.user?.username}`} className="text-sm font-medium text-[var(--text-primary)] hover:underline cursor-pointer block">
+              {post.user?.name}
+            </Link>
+            <Link to={`/profile/${post.user?.username}`} className="text-xs text-[var(--text-muted)] hover:underline cursor-pointer">
+              @{post.user?.username}
+            </Link>
+            <span className="text-xs text-[var(--text-muted)]"> · {new Date(post.time).toLocaleDateString()}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -256,7 +399,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
             <button 
               onClick={() => setReportOpen(!reportOpen)} 
               className="text-[var(--text-muted)] hover:text-danger transition-colors p-1"
-              title="Report Post"
+              title="Report Options"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             </button>
@@ -319,9 +462,9 @@ function PostCard({ post, onTagClick, onDeletePost }) {
       <div className="flex items-center gap-4 pt-1 border-t border-[var(--border-default)]">
         <button
           onClick={handleLike}
-          className={`flex items-center gap-1.5 text-xs transition-colors ${liked ? "text-brand-400 font-semibold" : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"}`}
+          className={`flex items-center gap-1.5 text-xs transition-colors ${liked ? "font-bold text-[#ff4500]" : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"}`}
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></svg>
+          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill={liked ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
           {likes}
         </button>
         <button 
@@ -329,7 +472,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
           className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          {post.comments}
+          {commentsCount}
         </button>
         <button 
           onClick={() => setShareOpen(!shareOpen)}
@@ -338,6 +481,15 @@ function PostCard({ post, onTagClick, onDeletePost }) {
           <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
           Share
         </button>
+        {post.type === "project" && user?.username !== post.user?.username && (
+          <button 
+            onClick={() => navigate(`/collaborations?inviteUser=${post.user?.username}&name=${encodeURIComponent(post.user?.name)}`)}
+            className="flex items-center gap-1.5 text-xs text-brand-400 hover:text-brand-350 transition-colors font-semibold"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Collaborate
+          </button>
+        )}
         <button 
           onClick={handleSave}
           className={`flex items-center gap-1.5 text-xs transition-colors ml-auto ${saved ? "text-brand-400 font-semibold" : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"}`}
@@ -368,19 +520,29 @@ function PostCard({ post, onTagClick, onDeletePost }) {
 
       {reportOpen && (
         <form onSubmit={handleReportSubmit} className="mt-2 p-3 rounded bg-[var(--surface-secondary)] border border-[var(--border-default)] space-y-2">
-          <p className="text-xs font-semibold text-[var(--text-primary)]">Report Post</p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-[var(--text-primary)]">Submit Report</p>
+            <select
+              value={reportType}
+              onChange={e => setReportType(e.target.value)}
+              className="text-[10px] bg-[var(--surface-primary)] border border-[var(--border-default)] rounded p-1 text-[var(--text-secondary)] focus:outline-none"
+            >
+              <option value="post">Report Post</option>
+              <option value="user">Report User (@{post.user?.username})</option>
+            </select>
+          </div>
           <input 
             type="text" 
             required
             placeholder="Reason for report (e.g. spam, abusive)" 
             value={reportReason}
             onChange={e => setReportReason(e.target.value)}
-            className="w-full text-xs bg-[var(--surface-primary)] border border-[var(--border-default)] rounded p-2 text-[var(--text-primary)] focus:outline-none focus:border-brand-500"
+            className="w-full text-[11px] bg-[var(--surface-primary)] border border-[var(--border-default)] rounded p-2 text-[var(--text-primary)] focus:outline-none focus:border-brand-500"
           />
           {reportStatus && <p className="text-[10px] text-brand-400 font-semibold">{reportStatus}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setReportOpen(false)} className="px-2.5 py-1 rounded border border-[var(--border-default)] text-[10px] text-[var(--text-secondary)]">Cancel</button>
-            <button type="submit" className="px-3 py-1 bg-danger text-white rounded text-[10px] font-semibold hover:bg-red-600 transition-colors">Report</button>
+            <button type="button" onClick={() => { setReportOpen(false); setReportStatus(""); }} className="px-2.5 py-1 rounded border border-[var(--border-default)] text-[10px] text-[var(--text-secondary)]">Cancel</button>
+            <button type="submit" className="px-3 py-1 bg-danger text-white rounded text-[10px] font-semibold hover:bg-red-600 transition-colors">Submit</button>
           </div>
         </form>
       )}
@@ -414,6 +576,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
                   key={comment.id} 
                   comment={comment} 
                   onReplySubmitted={(parentId, replyText) => handleCommentSubmit(parentId, replyText)} 
+                  onDeleteComment={deleteComment}
                 />
               ))}
               {comments.length === 0 && (

@@ -15,9 +15,9 @@ passport.deserializeUser((obj, done) => done(null, obj));
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID,
     clientSecret: process.env.GITHUB_CLIENT_SECRET,
-    callbackURL: 'http://localhost:5001/auth/github/callback',
-    scope: ['user:email']
-  },
+  callbackURL: 'http://localhost:5001/auth/github/callback',
+  scope: ['user:email', 'repo']
+},
   (accessToken, refreshToken, profile, done) => {
     return done(null, { profile, accessToken });
   }

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
@@ -238,6 +239,13 @@ export default function AuthPage() {
             </p>
           </>
         )}
+
+        {/* Privacy Policy Link */}
+        <div className="mt-8 text-center">
+          <Link to="/privacy" className="text-xs text-[var(--text-muted)] hover:text-brand-500 transition-colors">
+            Privacy Policy & Terms
+          </Link>
+        </div>
 
       </div>
     </div>

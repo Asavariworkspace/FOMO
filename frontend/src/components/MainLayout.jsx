@@ -1,15 +1,10 @@
 import { useState, useEffect } from "react";
-import { useNavigate, Outlet, Link, NavLink } from "react-router-dom";
+import { Outlet, Link, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useSocket } from "../context/SocketContext";
 import Avatar from "./Avatar";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
-
-const DUMMY_NOTIFICATIONS = [
-  { id: 1, text: "arjunm liked your post", time: "10m ago", unread: true },
-  { id: 2, text: "snehap wants to collaborate", time: "1h ago", unread: true },
-  { id: 3, text: "rohand commented on your project", time: "3h ago", unread: false },
-];
 
 const NAV_LINKS = [
   { 
@@ -46,7 +41,6 @@ const NAV_LINKS = [
 
 export default function MainLayout() {
   const { user, token, logout } = useAuth();
-  const navigate = useNavigate();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -55,7 +49,50 @@ export default function MainLayout() {
   const [explorePeople, setExplorePeople] = useState([]);
   const [exploreTopics, setExploreTopics] = useState([]);
 
-  const notifications = DUMMY_NOTIFICATIONS;
+  const { socket, realtimeNotifications, clearNotification } = useSocket() || {};
+  
+  const [combinedNotifications, setCombinedNotifications] = useState([]);
+
+  // Theme toggle state
+  const [theme, setTheme] = useState(localStorage.getItem("theme") || "dark");
+
+  useEffect(() => {
+    if (theme === "dark") {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+    localStorage.setItem("theme", theme);
+  }, [theme]);
+
+  // Fetch pending collaborations
+  useEffect(() => {
+    if (!token) return;
+    fetch(`${API}/collaborations`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(data => {
+        const pending = data.pending || [];
+        const pendingNotifs = pending.map(p => ({
+          id: `pending-${p.id}`,
+          text: `${p.owner_name} invited you to collaborate on ${p.title}`,
+          time: new Date(p.created_at).toLocaleDateString(),
+          unread: true
+        }));
+        
+        let newNotifs = [];
+        if (realtimeNotifications && realtimeNotifications.length > 0) {
+          newNotifs = realtimeNotifications.map(rn => ({
+            id: rn.id,
+            text: rn.message,
+            time: "Just now",
+            unread: true
+          }));
+        }
+        
+        setCombinedNotifications([...newNotifs, ...pendingNotifs]);
+      })
+      .catch(() => {});
+  }, [token, realtimeNotifications]);
 
   useEffect(() => {
     if (!token) return;
@@ -101,6 +138,19 @@ export default function MainLayout() {
 
   return (
     <div className="min-h-screen bg-[var(--surface-primary)] text-[var(--text-primary)]">
+      
+      {/* Toast Notification display */}
+      {realtimeNotifications?.length > 0 && (
+        <div className="fixed top-[70px] right-4 z-50 flex flex-col gap-2">
+          {realtimeNotifications.map(n => (
+            <div key={n.id} className="p-4 bg-brand-500 text-white rounded-lg shadow-lg text-xs font-semibold max-w-sm flex items-center justify-between animate-fadeIn">
+              <span>{n.message}</span>
+              <button onClick={() => clearNotification(n.id)} className="ml-4 opacity-80 hover:opacity-100">✕</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Navbar */}
       <nav className="fixed top-0 left-0 right-0 h-[60px] bg-[var(--surface-primary)] border-b border-[var(--border-default)] z-40 flex items-center px-4 gap-4">
         <button onClick={() => setDrawerOpen(p => !p)} className="w-8 h-8 flex flex-col justify-center gap-1.5" aria-label="Toggle Navigation Menu">
@@ -139,9 +189,16 @@ export default function MainLayout() {
         </div>
 
         <div className="ml-auto flex items-center gap-3">
-          <button className="relative text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            {notifications.some(n => n.unread) && <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-brand-500 rounded-full" />}
+          <button 
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-[var(--surface-secondary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-tertiary)] transition-colors"
+            title="Toggle Theme"
+          >
+            {theme === "dark" ? (
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            ) : (
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            )}
           </button>
           <div className="relative">
             <button onClick={() => setProfileOpen(p => !p)} className="flex items-center">
@@ -197,15 +254,19 @@ export default function MainLayout() {
         <aside className="w-[300px] shrink-0 border-l border-[var(--border-default)] sticky top-[60px] h-[calc(100vh-60px)] overflow-y-auto px-4 py-5 hidden lg:block bg-[var(--surface-primary)]">
           <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Notifications</p>
           <div className="flex flex-col gap-1 mb-6">
-            {notifications.map(n => (
-              <div key={n.id} className={`px-3 py-2.5 rounded-md text-xs flex items-start gap-2 ${n.unread ? "bg-brand-500/5 text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}>
-                {n.unread && <span className="w-1.5 h-1.5 rounded-full bg-brand-500 mt-1 shrink-0" />}
-                <div className={n.unread ? "" : "pl-3.5"}>
-                  <p>{n.text}</p>
-                  <p className="text-[var(--text-muted)] mt-0.5">{n.time}</p>
+            {combinedNotifications.length > 0 ? (
+              combinedNotifications.map(n => (
+                <div key={n.id} className={`px-3 py-2.5 rounded-md text-xs flex items-start gap-2 ${n.unread ? "bg-brand-500/5 text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}>
+                  {n.unread && <span className="w-1.5 h-1.5 rounded-full bg-brand-500 mt-1 shrink-0" />}
+                  <div className={n.unread ? "" : "pl-3.5"}>
+                    <p>{n.text}</p>
+                    <p className="text-[var(--text-muted)] mt-0.5">{n.time}</p>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+            ) : (
+              <p className="text-xs text-[var(--text-muted)] px-3">No new notifications.</p>
+            )}
           </div>
 
           <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Trending Tags</p>
@@ -245,16 +306,6 @@ export default function MainLayout() {
           </div>
         </aside>
       </div>
-
-      {/* Floating messages button */}
-      <button
-        onClick={() => navigate("/messages")}
-        className="fixed bottom-6 right-6 p-3.5 rounded-full bg-[var(--surface-primary)] border border-[var(--border-default)] shadow-sm hover:border-brand-500 transition-colors z-50"
-        title="Messages"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <span className="absolute -top-1 -right-1 bg-brand-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-[var(--surface-primary)]">3</span>
-      </button>
     </div>
   );
 }

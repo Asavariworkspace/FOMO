@@ -11,6 +11,7 @@ const {
   getExplore, 
   toggleFollowUser,
   searchUsers,
+  reportUser,
   upload 
 } = require('../controllers/profile.controller');
 
@@ -23,5 +24,6 @@ router.get('/search', verifyToken, searchUsers);
 router.get('/view/:username', verifyToken, getProfileByUsername);
 router.put('/update', verifyToken, updateProfile);
 router.post('/:targetUserId/follow', verifyToken, toggleFollowUser);
+router.post('/:username/report', verifyToken, reportUser);
 
 module.exports = router;

@@ -12,13 +12,18 @@ import ExplorePage from "./pages/ExplorePage";
 import MessagesPage from "./pages/MessagesPage";
 import CollaborationsPage from "./pages/CollaborationsPage";
 import SavedPage from "./pages/SavedPage";
+import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
+
+import { SocketProvider } from "./context/SocketContext";
 
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <SocketProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
           <Route path="/profile-setup" element={
             <ProtectedRoute><ProfileSetup /></ProtectedRoute>
           } />
@@ -40,6 +45,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/auth" replace />} />
         </Routes>
       </BrowserRouter>
+      </SocketProvider>
     </AuthProvider>
   );
 }

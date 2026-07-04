@@ -341,6 +341,44 @@ const searchUsers = async (req, res) => {
   }
 };
 
+// Report a user
+const reportUser = async (req, res) => {
+  const userId = req.user.id;
+  const { username } = req.params;
+  const { reason } = req.body;
+
+  if (!reason) return res.status(400).json({ message: 'Reason is required' });
+
+  try {
+    // Ensure table exists
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS reports (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        reporter_id UUID REFERENCES users(id) ON DELETE CASCADE,
+        reported_user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+        reason TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT NOW()
+      )
+    `);
+
+    // Resolve username to targetUserId
+    const profileResult = await pool.query('SELECT user_id FROM profiles WHERE username = $1', [username]);
+    if (profileResult.rows.length === 0) return res.status(404).json({ message: 'User not found' });
+    const targetUserId = profileResult.rows[0].user_id;
+
+    await pool.query(
+      `INSERT INTO reports (reporter_id, reported_user_id, reason)
+       VALUES ($1, $2, $3)`,
+      [userId, targetUserId, reason]
+    );
+
+    res.json({ message: 'User reported successfully' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to report user' });
+  }
+};
+
 module.exports = {
   checkUsername,
   uploadAvatar,
@@ -351,5 +389,6 @@ module.exports = {
   getExplore,
   toggleFollowUser,
   searchUsers,
+  reportUser,
   upload
 };
