@@ -1,0 +1,85 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --color-brand-50:  #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-900: #1e1b4b;
+
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger:  #ef4444;
+  --color-info:    #3b82f6;
+
+  --radius-sm:   3px;
+  --radius-md:   6px;
+  --radius-lg:   6px;
+  --radius-xl:   8px;
+  --radius-full: 9999px;
+
+  --spacing-sidebar:  260px;
+  --spacing-rightbar: 300px;
+  --spacing-navbar:   60px;
+}
+
+:root {
+  --surface-primary:   #ffffff;
+  --surface-secondary: #f8fafc;
+  --surface-tertiary:  #f1f5f9;
+  --surface-elevated:  #ffffff;
+  --text-primary:      #0f172a;
+  --text-secondary:    #475569;
+  --text-muted:        #94a3b8;
+  --border-default:    #e2e8f0;
+  --border-strong:     #cbd5e1;
+}
+
+.dark {
+  --surface-primary:   #0f172a;
+  --surface-secondary: #1e293b;
+  --surface-tertiary:  #1e293b;
+  --surface-elevated:  #1e293b;
+  --text-primary:      #f1f5f9;
+  --text-secondary:    #94a3b8;
+  --text-muted:        #475569;
+  --border-default:    #1e293b;
+  --border-strong:     #334155;
+}
+
+* {
+  border-color: var(--border-default);
+  box-sizing: border-box;
+}
+
+body {
+  background-color: var(--surface-secondary);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+code, pre {
+  font-family: var(--font-mono);
+}
+
+::selection {
+  background: #6366f120;
+}
+
+:focus-visible {
+  outline: 2px solid rgba(99, 102, 241, 0.4);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+::-webkit-scrollbar       { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
