@@ -5,29 +5,24 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
 export default function SettingsPage() {
   const { token, logout } = useAuth();
-  
-  // Navigation tabs: 'account' or 'security'
+
   const [activeSubTab, setActiveSubTab] = useState("account");
-  
-  // Loading & statuses
+
   const [loading, setLoading] = useState(true);
   const [account, setAccount] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  
-  // Form states
+
   const [emailForm, setEmailForm] = useState({ email: "", password: "" });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
-  
-  // Action loaders
+
   const [updatingEmail, setUpdatingEmail] = useState(false);
   const [updatingPassword, setUpdatingPassword] = useState(false);
   const [deletingAccount, setDeletingAccount] = useState(false);
 
-  // Fetch account data
   const fetchAccount = () => {
     setLoading(true);
     fetch(`${API}/auth/account`, {
@@ -148,7 +143,7 @@ export default function SettingsPage() {
       if (!res.ok) throw new Error(data.message || "Failed to delete account");
 
       setDeleteConfirmOpen(false);
-      logout(); // Instantly log user out and redirect
+      logout(); 
     } catch (err) {
       setError(err.message);
       setDeletingAccount(false);
@@ -167,7 +162,7 @@ export default function SettingsPage() {
       {success && <div className="mb-6 p-3 bg-brand-500/10 border border-brand-500/20 text-brand-500 rounded-md text-sm">{success}</div>}
 
       <div className="flex flex-col md:flex-row gap-8 items-start">
-        {/* Sub Navigation Sidebar */}
+        {}
         <aside className="w-full md:w-56 shrink-0 flex flex-row md:flex-col gap-1 border-b md:border-b-0 md:border-r border-[var(--border-default)] pb-4 md:pb-0 pr-0 md:pr-4">
           <button
             onClick={() => { setActiveSubTab("account"); setError(""); setSuccess(""); }}
@@ -194,11 +189,11 @@ export default function SettingsPage() {
           </button>
         </aside>
 
-        {/* Settings View Area */}
+        {}
         <div className="flex-1 w-full bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-lg p-6 shadow-sm">
           {activeSubTab === "account" && (
             <div className="space-y-8">
-              {/* Account Info Details */}
+              {}
               <div className="space-y-4">
                 <h2 className="text-lg font-semibold border-b border-[var(--border-default)] pb-2">General Account Details</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -217,7 +212,7 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {/* Email Update Form */}
+              {}
               <form onSubmit={handleEmailSubmit} className="space-y-4">
                 <h2 className="text-lg font-semibold border-b border-[var(--border-default)] pb-2">Change Email Address</h2>
                 <div className="space-y-3">
@@ -260,7 +255,7 @@ export default function SettingsPage() {
 
           {activeSubTab === "security" && (
             <div className="space-y-8">
-              {/* Password update form (Local accounts only) */}
+              {}
               {account?.auth_provider === "local" ? (
                 <form onSubmit={handlePasswordSubmit} className="space-y-4">
                   <h2 className="text-lg font-semibold border-b border-[var(--border-default)] pb-2">Change Password</h2>
@@ -336,7 +331,7 @@ export default function SettingsPage() {
         </div>
       </div>
 
-      {/* Account Deletion Confirmation Modal Overlay */}
+      {}
       {deleteConfirmOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm px-4">
           <div className="w-full max-w-md bg-[var(--surface-primary)] border border-red-500/30 rounded-lg p-6 shadow-2xl space-y-4">

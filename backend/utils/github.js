@@ -2,8 +2,7 @@ const extractRepoInfo = (url) => {
   try {
     const parsed = new URL(url);
     if (parsed.hostname !== 'github.com') return null;
-    
-    // e.g. /username/repo
+
     const parts = parsed.pathname.split('/').filter(Boolean);
     if (parts.length < 2) return null;
     
@@ -54,7 +53,6 @@ const inviteCollaborator = async (token, owner, repo, targetGithubUsername) => {
     throw new Error(errorData.message || `GitHub API error: ${response.status}`);
   }
 
-  // 201 Created -> invite sent. 204 No Content -> already a collaborator
   return true;
 };
 

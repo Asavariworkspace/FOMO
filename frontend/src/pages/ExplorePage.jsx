@@ -56,7 +56,7 @@ export default function ExplorePage({ onTagClick }) {
 
   return (
     <div className="flex flex-col gap-8 text-left">
-      {/* Explore Topics */}
+      {}
       <div>
         <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-3">Explore Topics</h2>
         <div className="flex gap-3 overflow-x-auto pb-3">
@@ -72,7 +72,7 @@ export default function ExplorePage({ onTagClick }) {
         </div>
       </div>
 
-      {/* Explore Projects */}
+      {}
       <div>
         <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-3">Explore Projects</h2>
         <div className="flex gap-3 overflow-x-auto pb-3">
@@ -88,7 +88,7 @@ export default function ExplorePage({ onTagClick }) {
         </div>
       </div>
 
-      {/* Explore People */}
+      {}
       <div>
         <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-3">Explore People</h2>
         <div className="flex gap-4 overflow-x-auto pb-4">

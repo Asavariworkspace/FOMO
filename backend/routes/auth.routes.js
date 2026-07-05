@@ -8,7 +8,6 @@ router.post('/verify-otp', verifyOTP);
 router.post('/login', login);
 router.post('/resend-otp', resendOTP);
 
-// Account Settings Routes
 router.get('/account', verifyToken, getAccountDetails);
 router.put('/account/email', verifyToken, updateEmail);
 router.put('/account/password', verifyToken, changePassword);

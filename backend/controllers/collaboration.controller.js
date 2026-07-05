@@ -1,6 +1,5 @@
 const pool = require('../db/index');
 
-// Create a new Collaboration Project
 const createProject = async (req, res) => {
   const ownerId = req.user.id;
   const { title, description, repoUrl } = req.body;
@@ -11,7 +10,7 @@ const createProject = async (req, res) => {
 
   const client = await pool.connect();
   try {
-    // Check if user has github token
+    
     const userResult = await client.query('SELECT github_token FROM users WHERE id = $1', [ownerId]);
     const githubToken = userResult.rows[0]?.github_token;
     if (!githubToken) {
@@ -23,8 +22,7 @@ const createProject = async (req, res) => {
     if (!repoInfo) {
       return res.status(400).json({ message: 'Invalid GitHub Repository URL' });
     }
-    
-    // Verify repo access
+
     try {
       await verifyAndFetchRepo(githubToken, repoInfo.owner, repoInfo.repo);
     } catch(err) {
@@ -33,7 +31,6 @@ const createProject = async (req, res) => {
 
     await client.query('BEGIN');
 
-    // 1. Insert Project
     const projectResult = await client.query(
       `INSERT INTO collaboration_projects (owner_id, title, description, repo_url, github_authorized, chat_title)
        VALUES ($1, $2, $3, $4, TRUE, $5)
@@ -42,14 +39,12 @@ const createProject = async (req, res) => {
     );
     const project = projectResult.rows[0];
 
-    // 2. Add Owner as active member
     await client.query(
       `INSERT INTO collaboration_project_members (project_id, user_id, role, status)
        VALUES ($1, $2, 'Owner', 'active')`,
       [project.id, ownerId]
     );
 
-    // 3. Log initial activity
     await client.query(
       `INSERT INTO project_activities (project_id, activity_type, description)
        VALUES ($1, 'create', 'Workspace project created by You')`,
@@ -67,11 +62,10 @@ const createProject = async (req, res) => {
   }
 };
 
-// Fetch all project workspaces for the current user
 const getProjects = async (req, res) => {
   const userId = req.user.id;
   try {
-    // Fetch projects where the user is an active member
+    
     const activeResult = await pool.query(
       `SELECT cp.*, cpm.role, cpm.status,
          (SELECT COUNT(*) FROM collaboration_project_members WHERE project_id = cp.id AND status = 'active') as member_count,
@@ -83,7 +77,6 @@ const getProjects = async (req, res) => {
       [userId]
     );
 
-    // Fetch projects where user has a pending invitation
     const pendingResult = await pool.query(
       `SELECT cp.*, cpm.role, cpm.status, u.name as owner_name, pr.username as owner_username, pr.avatar_url as owner_avatar_url
        FROM collaboration_projects cp
@@ -105,13 +98,12 @@ const getProjects = async (req, res) => {
   }
 };
 
-// Fetch full details for a specific project workspace
 const getProjectById = async (req, res) => {
   const userId = req.user.id;
   const { projectId } = req.params;
 
   try {
-    // Verify membership
+    
     const memberCheck = await pool.query(
       'SELECT 1 FROM collaboration_project_members WHERE project_id = $1 AND user_id = $2 AND status = \'active\'',
       [projectId, userId]
@@ -120,11 +112,9 @@ const getProjectById = async (req, res) => {
       return res.status(403).json({ message: 'Unauthorized access to project workspace' });
     }
 
-    // 1. Project details
     const projectResult = await pool.query('SELECT * FROM collaboration_projects WHERE id = $1', [projectId]);
     const project = projectResult.rows[0];
 
-    // Try to fetch live github stats
     const ownerCheck = await pool.query('SELECT github_token FROM users WHERE id = $1', [project.owner_id]);
     const ownerGithubToken = ownerCheck.rows[0]?.github_token;
     const { extractRepoInfo, verifyAndFetchRepo } = require('../utils/github');
@@ -137,7 +127,6 @@ const getProjectById = async (req, res) => {
        }
     }
 
-    // 2. Members list (with usernames/avatars)
     const membersResult = await pool.query(
       `SELECT cpm.role, cpm.status, cpm.joined_at, u.name, pr.username, pr.avatar_url
        FROM collaboration_project_members cpm
@@ -148,19 +137,16 @@ const getProjectById = async (req, res) => {
       [projectId]
     );
 
-    // 3. Tasks list (sorted by display_order)
     const tasksResult = await pool.query(
       'SELECT * FROM project_tasks WHERE project_id = $1 ORDER BY display_order ASC, created_at ASC',
       [projectId]
     );
 
-    // 4. Activity timeline logs
     const activitiesResult = await pool.query(
       'SELECT * FROM project_activities WHERE project_id = $1 ORDER BY created_at DESC LIMIT 50',
       [projectId]
     );
 
-    // 5. Chat messages
     const chatResult = await pool.query(
       `SELECT pcm.*, u.name as sender_name, pr.username as sender_username, pr.avatar_url as sender_avatar_url
        FROM project_chat_messages pcm
@@ -184,7 +170,6 @@ const getProjectById = async (req, res) => {
   }
 };
 
-// Send a workspace invite to a user
 const sendInvitation = async (req, res) => {
   const { projectId } = req.params;
   const { username } = req.body;
@@ -195,7 +180,6 @@ const sendInvitation = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Verify current user is owner or active member
     const memberCheck = await client.query(
       'SELECT 1 FROM collaboration_project_members WHERE project_id = $1 AND user_id = $2 AND status = \'active\'',
       [projectId, req.user.id]
@@ -204,7 +188,6 @@ const sendInvitation = async (req, res) => {
       return res.status(403).json({ message: 'Unauthorized' });
     }
 
-    // Resolve username to target user ID and github status
     const targetResult = await client.query(
       'SELECT u.id as user_id, u.github_connected, u.github_username FROM users u JOIN profiles pr ON u.id = pr.user_id WHERE pr.username = $1',
       [username.trim()]
@@ -219,7 +202,6 @@ const sendInvitation = async (req, res) => {
       return res.status(400).json({ message: 'User has not connected their GitHub account yet.' });
     }
 
-    // Get project owner token and repo url
     const projectCheck = await client.query('SELECT owner_id, repo_url FROM collaboration_projects WHERE id = $1', [projectId]);
     const project = projectCheck.rows[0];
     const ownerCheck = await client.query('SELECT github_token FROM users WHERE id = $1', [project.owner_id]);
@@ -231,14 +213,12 @@ const sendInvitation = async (req, res) => {
       return res.status(500).json({ message: 'Project GitHub integration is missing or invalid.' });
     }
 
-    // Call actual GitHub API to invite the target user
     try {
       await inviteCollaborator(ownerGithubToken, repoInfo.owner, repoInfo.repo, targetUser.github_username);
     } catch (err) {
       return res.status(400).json({ message: 'GitHub API error: ' + err.message });
     }
 
-    // Check if already invited or a member
     const existResult = await client.query(
       'SELECT 1 FROM collaboration_project_members WHERE project_id = $1 AND user_id = $2',
       [projectId, targetUserId]
@@ -247,14 +227,12 @@ const sendInvitation = async (req, res) => {
       return res.status(400).json({ message: 'User is already a member or has a pending invitation' });
     }
 
-    // Insert pending invitation member
     await client.query(
       `INSERT INTO collaboration_project_members (project_id, user_id, role, status)
        VALUES ($1, $2, 'collaborator', 'pending')`,
       [projectId, targetUserId]
     );
 
-    // Log Activity
     await client.query(
       `INSERT INTO project_activities (project_id, activity_type, description)
        VALUES ($1, 'join', $2)`,
@@ -272,7 +250,6 @@ const sendInvitation = async (req, res) => {
   }
 };
 
-// Accept collaboration invitation
 const acceptInvitation = async (req, res) => {
   const userId = req.user.id;
   const { projectId } = req.params;
@@ -281,7 +258,6 @@ const acceptInvitation = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Update status to active
     const result = await client.query(
       `UPDATE collaboration_project_members 
        SET status = 'active' 
@@ -294,11 +270,9 @@ const acceptInvitation = async (req, res) => {
       return res.status(404).json({ message: 'Pending invitation not found' });
     }
 
-    // Fetch user details to log username in timeline
     const userResult = await client.query('SELECT username FROM profiles WHERE user_id = $1', [userId]);
     const username = userResult.rows[0]?.username || 'User';
 
-    // Log Activity
     await client.query(
       `INSERT INTO project_activities (project_id, activity_type, description)
        VALUES ($1, 'join', $2)`,
@@ -316,7 +290,6 @@ const acceptInvitation = async (req, res) => {
   }
 };
 
-// Decline/Cancel collaboration invitation
 const declineInvitation = async (req, res) => {
   const userId = req.user.id;
   const { projectId } = req.params;
@@ -335,7 +308,6 @@ const declineInvitation = async (req, res) => {
   }
 };
 
-// Add chat message in workspace group chat
 const addChatMessage = async (req, res) => {
   const userId = req.user.id;
   const { projectId } = req.params;
@@ -352,7 +324,6 @@ const addChatMessage = async (req, res) => {
     );
     const message = result.rows[0];
 
-    // Fetch sender profile details to return complete object
     const profileResult = await pool.query(
       `SELECT u.name as sender_name, pr.username as sender_username, pr.avatar_url as sender_avatar_url
        FROM users u
@@ -372,7 +343,6 @@ const addChatMessage = async (req, res) => {
   }
 };
 
-// Rename workspace chat group title
 const updateChatTitle = async (req, res) => {
   const { projectId } = req.params;
   const { chatTitle } = req.body;
@@ -391,7 +361,6 @@ const updateChatTitle = async (req, res) => {
   }
 };
 
-// Add a Kanban task card
 const addTask = async (req, res) => {
   const { projectId } = req.params;
   const { title, status } = req.body;
@@ -402,14 +371,12 @@ const addTask = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Find current max display_order for this lane to place card at bottom
     const orderResult = await client.query(
       'SELECT COALESCE(MAX(display_order), 0) as max_order FROM project_tasks WHERE project_id = $1 AND status = $2',
       [projectId, status || 'todo']
     );
     const nextOrder = (orderResult.rows[0]?.max_order || 0) + 1;
 
-    // Insert task
     const taskResult = await client.query(
       `INSERT INTO project_tasks (project_id, title, status, display_order)
        VALUES ($1, $2, $3, $4)
@@ -418,7 +385,6 @@ const addTask = async (req, res) => {
     );
     const task = taskResult.rows[0];
 
-    // Log Activity
     const columnLabel = status === 'todo' ? 'To Do' : status === 'in-progress' ? 'In Progress' : 'Done';
     await client.query(
       `INSERT INTO project_activities (project_id, activity_type, description)
@@ -437,7 +403,6 @@ const addTask = async (req, res) => {
   }
 };
 
-// Shift task status lane
 const shiftTask = async (req, res) => {
   const { projectId, taskId } = req.params;
   const { status } = req.body;
@@ -448,26 +413,22 @@ const shiftTask = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Get current task details to log
     const taskCheck = await client.query('SELECT title, status FROM project_tasks WHERE id = $1', [taskId]);
     if (taskCheck.rows.length === 0) return res.status(404).json({ message: 'Task not found' });
     
     const task = taskCheck.rows[0];
 
-    // Find current max order for target lane
     const orderResult = await client.query(
       'SELECT COALESCE(MAX(display_order), 0) as max_order FROM project_tasks WHERE project_id = $1 AND status = $2',
       [projectId, status]
     );
     const nextOrder = (orderResult.rows[0]?.max_order || 0) + 1;
 
-    // Update status
     await client.query(
       'UPDATE project_tasks SET status = $1, display_order = $2 WHERE id = $3',
       [status, nextOrder, taskId]
     );
 
-    // Log Activity
     const oldLabel = task.status === 'todo' ? 'To Do' : task.status === 'in-progress' ? 'In Progress' : 'Done';
     const newLabel = status === 'todo' ? 'To Do' : status === 'in-progress' ? 'In Progress' : 'Done';
     await client.query(
@@ -487,10 +448,9 @@ const shiftTask = async (req, res) => {
   }
 };
 
-// Reorder task display sequence Up or Down inside a column
 const moveTaskOrder = async (req, res) => {
   const { taskId } = req.params;
-  const { direction } = req.body; // 'up' or 'down'
+  const { direction } = req.body; 
 
   if (!direction) return res.status(400).json({ message: 'Direction is required' });
 
@@ -498,13 +458,11 @@ const moveTaskOrder = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Get current task info
     const taskResult = await client.query('SELECT project_id, status, display_order FROM project_tasks WHERE id = $1', [taskId]);
     if (taskResult.rows.length === 0) return res.status(404).json({ message: 'Task not found' });
     
     const task = taskResult.rows[0];
 
-    // Fetch all tasks in the same column sorted by display_order
     const laneResult = await client.query(
       'SELECT id, display_order FROM project_tasks WHERE project_id = $1 AND status = $2 ORDER BY display_order ASC, created_at ASC',
       [task.project_id, task.status]
@@ -523,7 +481,6 @@ const moveTaskOrder = async (req, res) => {
     const currentTask = tasks[currentIdx];
     const swapTask = tasks[swapIdx];
 
-    // Swap display_orders
     await client.query('UPDATE project_tasks SET display_order = $1 WHERE id = $2', [swapTask.display_order, currentTask.id]);
     await client.query('UPDATE project_tasks SET display_order = $1 WHERE id = $2', [currentTask.display_order, swapTask.id]);
 

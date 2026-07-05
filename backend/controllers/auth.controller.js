@@ -4,7 +4,6 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { sendOTPEmail } = require('../utils/mailer');
 
-// Registers a new user, hashes password, generates OTP, sends verification email
 const signup = async (req, res) => {
   const { name, email, password } = req.body;
   try {
@@ -29,7 +28,6 @@ const signup = async (req, res) => {
   }
 };
 
-// Verifies OTP, marks user as verified
 const verifyOTP = async (req, res) => {
   const { userId, otp } = req.body;
   try {
@@ -55,7 +53,6 @@ const verifyOTP = async (req, res) => {
   }
 };
 
-// Logs in user, checks password, returns JWT
 const login = async (req, res) => {
   const { email, password } = req.body;
   try {
@@ -68,7 +65,6 @@ const login = async (req, res) => {
     const match = await bcrypt.compare(password, user.password_hash);
     if (!match) return res.status(400).json({ message: 'Invalid credentials' });
 
-    // inside login, after password match, before sending token
     const profile = await pool.query('SELECT user_id, avatar_url FROM profiles WHERE user_id = $1', [user.id]);
     const hasProfile = profile.rows.length > 0;
     const avatarUrl = hasProfile ? profile.rows[0].avatar_url : null;
@@ -91,7 +87,6 @@ const login = async (req, res) => {
   }
 };
 
-// Resends OTP if previous expired or not received
 const resendOTP = async (req, res) => {
   const { userId } = req.body;
   try {
@@ -111,7 +106,6 @@ const resendOTP = async (req, res) => {
   }
 };
 
-// Fetch account details for settings
 const getAccountDetails = async (req, res) => {
   const userId = req.user.id;
   try {
@@ -131,17 +125,15 @@ const getAccountDetails = async (req, res) => {
   }
 };
 
-// Update account email
 const updateEmail = async (req, res) => {
   const userId = req.user.id;
   const { email, password } = req.body;
   
   try {
-    // Check if new email is already taken
+    
     const existing = await pool.query('SELECT id FROM users WHERE email = $1 AND id != $2', [email, userId]);
     if (existing.rows.length > 0) return res.status(400).json({ message: 'Email already taken by another account' });
 
-    // Validate password for local login
     const userResult = await pool.query('SELECT password_hash, auth_provider FROM users WHERE id = $1', [userId]);
     const user = userResult.rows[0];
     if (user.auth_provider === 'local') {
@@ -157,7 +149,6 @@ const updateEmail = async (req, res) => {
   }
 };
 
-// Change account password
 const changePassword = async (req, res) => {
   const userId = req.user.id;
   const { currentPassword, newPassword } = req.body;
@@ -182,7 +173,6 @@ const changePassword = async (req, res) => {
   }
 };
 
-// Delete account permanently
 const deleteAccount = async (req, res) => {
   const userId = req.user.id;
   const { password } = req.body;
@@ -198,7 +188,6 @@ const deleteAccount = async (req, res) => {
       if (!match) return res.status(400).json({ message: 'Incorrect password confirmation' });
     }
 
-    // Delete user (cascades database-wide)
     await pool.query('DELETE FROM users WHERE id = $1', [userId]);
     res.json({ message: 'Account permanently deleted' });
   } catch (err) {

@@ -3,7 +3,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../db/index');
 
 let io;
-const onlineUsers = new Map(); // Map to track userId -> socketId(s)
+const onlineUsers = new Map(); 
 
 const initSocket = (server) => {
   io = new Server(server, {
@@ -14,7 +14,6 @@ const initSocket = (server) => {
     }
   });
 
-  // Middleware to authenticate socket connection
   io.use((socket, next) => {
     const token = socket.handshake.auth.token;
     if (!token) {
@@ -22,7 +21,7 @@ const initSocket = (server) => {
     }
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      socket.user = decoded; // { id, username }
+      socket.user = decoded; 
       next();
     } catch (err) {
       return next(new Error('Authentication error: Invalid token'));
@@ -31,30 +30,24 @@ const initSocket = (server) => {
 
   io.on('connection', (socket) => {
     const userId = socket.user.id;
-    
-    // Add to online users map
+
     if (!onlineUsers.has(userId)) {
       onlineUsers.set(userId, new Set());
     }
     onlineUsers.get(userId).add(socket.id);
 
-    // Join personal room for targeted notifications
     socket.join(`user_${userId}`);
 
-    // Broadcast online status to everyone (or relevant rooms)
     io.emit('user_status_change', { userId, status: 'online' });
 
-    // Join a specific project room
     socket.on('join_project_room', (projectId) => {
       socket.join(`project_${projectId}`);
     });
 
-    // Leave project room
     socket.on('leave_project_room', (projectId) => {
       socket.leave(`project_${projectId}`);
     });
 
-    // Handle incoming chat message
     socket.on('send_message', async (data) => {
       const { projectId, content, category } = data;
       try {
@@ -64,19 +57,17 @@ const initSocket = (server) => {
           [projectId, userId, content, category || 'chat', [userId]]
         );
         const newMessage = result.rows[0];
-        
-        // Broadcast to everyone in the project room
+
         io.to(`project_${projectId}`).emit('receive_message', newMessage);
       } catch (err) {
         console.error('Error saving chat message:', err);
       }
     });
 
-    // Handle read receipt
     socket.on('mark_message_read', async (data) => {
       const { messageId, projectId } = data;
       try {
-        // Update DB: array_append if userId is not already in read_by
+        
         const result = await pool.query(
           `UPDATE project_chat_messages 
            SET read_by = array_append(read_by, $1) 
@@ -86,7 +77,7 @@ const initSocket = (server) => {
         );
         
         if (result.rowCount > 0) {
-          // Broadcast read receipt to project room
+          
           io.to(`project_${projectId}`).emit('message_read', { messageId, userId, read_by: result.rows[0].read_by });
         }
       } catch (err) {
@@ -94,7 +85,6 @@ const initSocket = (server) => {
       }
     });
 
-    // Generic events to broadcast to project room (tasks, activities)
     socket.on('task_update', (data) => {
       io.to(`project_${data.projectId}`).emit('task_update', data);
     });
@@ -103,10 +93,9 @@ const initSocket = (server) => {
       io.to(`project_${data.projectId}`).emit('activity_update', data);
     });
 
-    // Send a collaboration request notification
     socket.on('send_collaboration_request', (data) => {
       const { targetUserId, project, sender } = data;
-      // Emit to the target user's personal room
+      
       io.to(`user_${targetUserId}`).emit('collaboration_request', {
         project,
         sender,
@@ -114,7 +103,16 @@ const initSocket = (server) => {
       });
     });
 
-    // Handle disconnect
+    socket.on('send_direct_message', (data) => {
+      const { targetUserId, message } = data;
+      io.to(`user_${targetUserId}`).emit('receive_direct_message', message);
+    });
+
+    socket.on('mark_direct_message_read', (data) => {
+      const { targetUserId, conversationId, messageId, readerId } = data;
+      io.to(`user_${targetUserId}`).emit('direct_message_read', { conversationId, messageId, readerId });
+    });
+
     socket.on('disconnect', () => {
       const userSockets = onlineUsers.get(userId);
       if (userSockets) {

@@ -1,9 +1,6 @@
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
-// Verifies the JWT token from the Authorization header
-// Attaches the decoded user payload to req.user if valid
-// Rejects the request with 401 if token is missing or invalid
 const verifyToken = (req, res, next) => {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];

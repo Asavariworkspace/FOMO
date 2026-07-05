@@ -1,6 +1,5 @@
 const pool = require('../db/index');
 
-// Create a comment
 const createComment = async (req, res) => {
   const userId = req.user.id;
   const { post_id, parent_comment_id, content } = req.body;
@@ -13,7 +12,6 @@ const createComment = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Insert comment
     const commentResult = await client.query(
       `INSERT INTO comments (post_id, user_id, parent_comment_id, content)
        VALUES ($1, $2, $3, $4)
@@ -22,7 +20,6 @@ const createComment = async (req, res) => {
     );
     const comment = commentResult.rows[0];
 
-    // Increment comments_count on post
     await client.query(
       'UPDATE posts SET comments_count = comments_count + 1 WHERE id = $1',
       [post_id]
@@ -30,7 +27,6 @@ const createComment = async (req, res) => {
 
     await client.query('COMMIT');
 
-    // Get user details
     const userResult = await client.query(
       `SELECT u.name, p.username, p.avatar_url 
        FROM users u 
@@ -55,12 +51,11 @@ const createComment = async (req, res) => {
   }
 };
 
-// Fetch comments for a post and structure as a tree
 const getCommentsByPost = async (req, res) => {
   const { postId } = req.params;
   const userId = req.user.id;
   try {
-    // Ensure table comment_likes exists
+    
     await pool.query(`
       CREATE TABLE IF NOT EXISTS comment_likes (
         user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -98,7 +93,6 @@ const getCommentsByPost = async (req, res) => {
       replies: []
     }));
 
-    // Build comment tree
     const commentMap = {};
     const rootComments = [];
 
@@ -112,7 +106,7 @@ const getCommentsByPost = async (req, res) => {
         if (parent) {
           parent.replies.push(comment);
         } else {
-          // If parent is deleted or not found, treat as root
+          
           rootComments.push(comment);
         }
       } else {
@@ -127,15 +121,13 @@ const getCommentsByPost = async (req, res) => {
   }
 };
 
-// Toggle like on a comment
 const toggleLikeComment = async (req, res) => {
   const userId = req.user.id;
   const { commentId } = req.params;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    
-    // Ensure table comment_likes exists
+
     await client.query(`
       CREATE TABLE IF NOT EXISTS comment_likes (
         user_id UUID REFERENCES users(id) ON DELETE CASCADE,
@@ -173,7 +165,6 @@ const toggleLikeComment = async (req, res) => {
   }
 };
 
-// Delete a comment
 const deleteComment = async (req, res) => {
   const userId = req.user.id;
   const { commentId } = req.params;
@@ -190,7 +181,6 @@ const deleteComment = async (req, res) => {
 
     const postId = result.rows[0].post_id;
 
-    // Decrement comments_count on post
     await pool.query(
       'UPDATE posts SET comments_count = GREATEST(0, comments_count - 1) WHERE id = $1',
       [postId]
@@ -203,7 +193,6 @@ const deleteComment = async (req, res) => {
   }
 };
 
-// Report a comment
 const reportComment = async (req, res) => {
   const userId = req.user.id;
   const { commentId } = req.params;
@@ -212,7 +201,7 @@ const reportComment = async (req, res) => {
   if (!reason) return res.status(400).json({ message: 'Reason is required' });
 
   try {
-    // Ensure table exists
+    
     await pool.query(`
       CREATE TABLE IF NOT EXISTS reports (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -225,7 +214,6 @@ const reportComment = async (req, res) => {
     `);
     await pool.query('ALTER TABLE reports ADD COLUMN IF NOT EXISTS reported_comment_id UUID REFERENCES comments(id) ON DELETE CASCADE');
 
-    // Get comment owner ID
     const ownerResult = await pool.query('SELECT user_id FROM comments WHERE id = $1', [commentId]);
     if (ownerResult.rows.length === 0) return res.status(404).json({ message: 'Comment not found' });
     const commentOwnerId = ownerResult.rows[0].user_id;

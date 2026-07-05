@@ -28,7 +28,7 @@ export default function App() {
             <ProtectedRoute><ProfileSetup /></ProtectedRoute>
           } />
           
-          {/* Main layout routes */}
+          {}
           <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
             <Route path="/home" element={<Home />} />
             <Route path="/explore" element={<ExplorePage />} />

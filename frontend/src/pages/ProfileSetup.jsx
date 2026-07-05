@@ -137,7 +137,7 @@ export default function ProfileSetup() {
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-5">
 
-              {/* Avatar */}
+              {}
               <div className="flex flex-col items-center gap-2">
                 <button
                   type="button"
@@ -161,7 +161,7 @@ export default function ProfileSetup() {
                 />
               </div>
 
-              {/* Username */}
+              {}
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm text-[var(--text-secondary)]">Username *</label>
                 <input
@@ -176,7 +176,7 @@ export default function ProfileSetup() {
                 {usernameStatus === "available" && <p className="text-xs text-success">Username available</p>}
               </div>
 
-              {/* Bio */}
+              {}
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm text-[var(--text-secondary)]">Bio</label>
                 <textarea
@@ -189,7 +189,7 @@ export default function ProfileSetup() {
                 />
               </div>
 
-              {/* Date of Birth */}
+              {}
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm text-[var(--text-secondary)]">Date of Birth</label>
                 <input
@@ -200,7 +200,7 @@ export default function ProfileSetup() {
                 />
               </div>
 
-              {/* Achievements */}
+              {}
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm text-[var(--text-secondary)]">Achievements</label>
                 <textarea
@@ -213,7 +213,7 @@ export default function ProfileSetup() {
                 />
               </div>
 
-              {/* Skills */}
+              {}
               <div className="flex flex-col gap-1.5">
                 <label className="text-sm text-[var(--text-secondary)]">Skills</label>
                 <div className="flex gap-2">
@@ -252,7 +252,7 @@ export default function ProfileSetup() {
 
               {error && <p className="text-sm text-danger text-center">{error}</p>}
 
-              {/* Actions */}
+              {}
               <button
                 type="submit"
                 disabled={loading}

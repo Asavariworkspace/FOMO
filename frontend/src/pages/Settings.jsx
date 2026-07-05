@@ -77,7 +77,7 @@ export default function Settings() {
       setAvatarUrl(data.url);
     } catch (err) {
       setError("Avatar upload failed");
-      setAvatarPreview(avatarUrl); // Restore previous state
+      setAvatarPreview(avatarUrl); 
     } finally {
       setUploadingAvatar(false);
     }
@@ -110,7 +110,6 @@ export default function Settings() {
         throw new Error(errData.message || "Failed to update profile");
       }
 
-      // Sync header avatar and display name immediately
       updateUserData({ name: form.name, avatar_url: avatarUrl });
       setSuccess("Profile updated successfully!");
     } catch (err) {
@@ -132,7 +131,7 @@ export default function Settings() {
       {success && <div className="mb-6 p-3 bg-brand-500/10 border border-brand-500/20 text-brand-500 rounded text-sm">{success}</div>}
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Profile Picture Uploader */}
+        {}
         <div className="flex flex-col items-center gap-2 mb-6">
           <span className="text-sm font-medium text-[var(--text-secondary)]">Profile Picture</span>
           <button

@@ -15,7 +15,7 @@ export const SocketProvider = ({ children }) => {
 
   useEffect(() => {
     if (user && token) {
-      // Connect to the socket server
+      
       const newSocket = io(API, {
         auth: { token }
       });

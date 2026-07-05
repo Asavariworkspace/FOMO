@@ -1,8 +1,6 @@
 const pool = require('../db/index');
 const { upload, cloudinary } = require('../utils/cloudinary');
 
-// Checks if a username is already taken in the profiles table
-// Returns { available: true/false }
 const checkUsername = async (req, res) => {
   const { username } = req.params;
   try {
@@ -17,8 +15,6 @@ const checkUsername = async (req, res) => {
   }
 };
 
-// Uploads avatar image to Cloudinary via multer middleware
-// Returns the uploaded image URL
 const uploadAvatar = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
@@ -29,10 +25,6 @@ const uploadAvatar = async (req, res) => {
   }
 };
 
-// Creates a new profile for the authenticated user
-// Inserts into profiles table (username, avatar_url, bio, dob, achievements)
-// Processes skills: finds existing ones by name, creates missing ones, links all via user_skills
-// Sets profile_complete = true on the users table
 const setupProfile = async (req, res) => {
   const userId = req.user.id;
   const { username, avatar_url, bio, dob, achievements, skills } = req.body;
@@ -109,7 +101,6 @@ const setupProfile = async (req, res) => {
   }
 };
 
-// Helper to fetch full profile data
 const fetchFullProfile = async (whereClause, params, viewerId = null) => {
   const queryParams = [...params];
   let isFollowingSelect = "FALSE as \"isFollowing\"";
@@ -149,7 +140,6 @@ const fetchFullProfile = async (whereClause, params, viewerId = null) => {
   return profile;
 };
 
-// Fetches the profile for the authenticated user
 const getProfile = async (req, res) => {
   try {
     const profile = await fetchFullProfile('WHERE p.user_id = $1', [req.user.id], req.user.id);
@@ -161,7 +151,6 @@ const getProfile = async (req, res) => {
   }
 };
 
-// Fetches a profile by username
 const getProfileByUsername = async (req, res) => {
   try {
     const profile = await fetchFullProfile('WHERE p.username = $1', [req.params.username], req.user.id);
@@ -173,7 +162,6 @@ const getProfileByUsername = async (req, res) => {
   }
 };
 
-// Update existing profile (for Settings page)
 const updateProfile = async (req, res) => {
   const userId = req.user.id;
   const { name, bio, dob, achievements, skills, avatar_url } = req.body;
@@ -182,20 +170,17 @@ const updateProfile = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Update users table (name)
     if (name) {
       await client.query('UPDATE users SET name = $1 WHERE id = $2', [name, userId]);
     }
 
-    // Update profiles table
     await client.query(
       `UPDATE profiles SET bio = $1, dob = $2, achievements = $3, avatar_url = $4 WHERE user_id = $5`,
       [bio || null, dob || null, achievements || null, avatar_url || null, userId]
     );
 
-    // Update skills if provided
     if (skills && Array.isArray(skills)) {
-      // Clear old skills
+      
       await client.query('DELETE FROM user_skills WHERE user_id = $1', [userId]);
       
       for (const skillName of skills) {
@@ -225,7 +210,6 @@ const updateProfile = async (req, res) => {
   }
 };
 
-// Fetch explore page data
 const getExplore = async (req, res) => {
   try {
     const userId = req.user.id;
@@ -263,7 +247,6 @@ const getExplore = async (req, res) => {
   }
 };
 
-// Toggle follow a user
 const toggleFollowUser = async (req, res) => {
   const followerId = req.user.id;
   const { targetUserId } = req.params;
@@ -320,14 +303,13 @@ const toggleFollowUser = async (req, res) => {
   }
 };
 
-// Search users by name/username
 const searchUsers = async (req, res) => {
   const { q } = req.query;
   if (!q || !q.trim()) return res.json([]);
 
   try {
     const result = await pool.query(
-      `SELECT u.name, p.username, p.avatar_url, p.bio
+      `SELECT u.id, u.name, p.username, p.avatar_url, p.bio
        FROM users u
        JOIN profiles p ON u.id = p.user_id
        WHERE LOWER(u.name) LIKE LOWER($1) OR LOWER(p.username) LIKE LOWER($1)
@@ -341,7 +323,42 @@ const searchUsers = async (req, res) => {
   }
 };
 
-// Report a user
+const getFollowers = async (req, res) => {
+  const userId = req.user.id;
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.name, p.username, p.avatar_url, p.bio
+       FROM follows f
+       JOIN users u ON f.follower_id = u.id
+       JOIN profiles p ON u.id = p.user_id
+       WHERE f.following_id = $1`,
+      [userId]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to fetch followers' });
+  }
+};
+
+const getFollowing = async (req, res) => {
+  const userId = req.user.id;
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.name, p.username, p.avatar_url, p.bio
+       FROM follows f
+       JOIN users u ON f.following_id = u.id
+       JOIN profiles p ON u.id = p.user_id
+       WHERE f.follower_id = $1`,
+      [userId]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to fetch following list' });
+  }
+};
+
 const reportUser = async (req, res) => {
   const userId = req.user.id;
   const { username } = req.params;
@@ -350,7 +367,7 @@ const reportUser = async (req, res) => {
   if (!reason) return res.status(400).json({ message: 'Reason is required' });
 
   try {
-    // Ensure table exists
+    
     await pool.query(`
       CREATE TABLE IF NOT EXISTS reports (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -361,7 +378,6 @@ const reportUser = async (req, res) => {
       )
     `);
 
-    // Resolve username to targetUserId
     const profileResult = await pool.query('SELECT user_id FROM profiles WHERE username = $1', [username]);
     if (profileResult.rows.length === 0) return res.status(404).json({ message: 'User not found' });
     const targetUserId = profileResult.rows[0].user_id;
@@ -389,6 +405,8 @@ module.exports = {
   getExplore,
   toggleFollowUser,
   searchUsers,
+  getFollowers,
+  getFollowing,
   reportUser,
   upload
 };

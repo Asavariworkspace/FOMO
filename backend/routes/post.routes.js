@@ -12,11 +12,13 @@ const {
   uploadMediaFile,
   deletePost,
   incrementView,
-  getPostsByUsername
+  getPostsByUsername,
+  getTrending
 } = require('../controllers/post.controller');
 const { uploadMedia } = require('../utils/cloudinary');
 
 router.get('/feed', verifyToken, getFeed);
+router.get('/trending', verifyToken, getTrending);
 router.post('/create', verifyToken, createPost);
 router.get('/saved', verifyToken, getSavedPosts);
 router.get('/user/:username', verifyToken, getPostsByUsername);

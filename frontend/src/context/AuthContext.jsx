@@ -2,10 +2,6 @@ import { createContext, useContext, useState, useEffect } from "react";
 
 const AuthContext = createContext(null);
 
-// Reads user and token from localStorage on app load
-// Provides user state, token, login, and logout to all components
-// Login saves to localStorage and updates state
-// Logout clears localStorage and resets state
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
@@ -21,7 +17,6 @@ export const AuthProvider = ({ children }) => {
       setUser(parsedUser);
       setToken(storedToken);
 
-      // Fetch fresh profile data to keep username and avatar_url updated
       fetch(`${API}/profile/me`, {
         headers: { Authorization: `Bearer ${storedToken}` }
       })
@@ -39,7 +34,7 @@ export const AuthProvider = ({ children }) => {
           setUser(updated);
         })
         .catch(() => {
-          // Silent catch to avoid breaking offline usage
+          
         });
     }
     setLoading(false);
@@ -72,5 +67,4 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// Hook to consume auth context in any component
 export const useAuth = () => useContext(AuthContext);

@@ -6,7 +6,7 @@ const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
 export default function AuthPage() {
   const [mode, setMode] = useState("login");
-  const [step, setStep] = useState("form"); // "form" | "otp"
+  const [step, setStep] = useState("form"); 
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [userId, setUserId] = useState(null);
   const [otp, setOtp] = useState("");
@@ -109,7 +109,7 @@ export default function AuthPage() {
     <div className="min-h-screen flex items-center justify-center bg-[var(--surface-secondary)]">
       <div className="w-full max-w-md bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md p-8 shadow-sm">
 
-        {/* Brand */}
+        {}
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-semibold text-[var(--text-primary)]">DevSpace</h1>
           <p className="text-sm text-[var(--text-muted)] mt-1">
@@ -121,7 +121,7 @@ export default function AuthPage() {
           </p>
         </div>
 
-        {/* OTP Step */}
+        {}
         {step === "otp" ? (
           <div className="flex flex-col gap-4">
             <input
@@ -153,7 +153,7 @@ export default function AuthPage() {
 
         ) : (
           <>
-            {/* OAuth Buttons */}
+            {}
             <div className="flex flex-col gap-3 mb-6">
               <button
                 onClick={githubLogin}
@@ -166,14 +166,14 @@ export default function AuthPage() {
               </button>
             </div>
 
-            {/* Divider */}
+            {}
             <div className="flex items-center gap-3 mb-6">
               <div className="flex-1 h-px bg-[var(--border-default)]" />
               <span className="text-xs text-[var(--text-muted)]">or</span>
               <div className="flex-1 h-px bg-[var(--border-default)]" />
             </div>
 
-            {/* Form */}
+            {}
             <form onSubmit={submit} className="flex flex-col gap-4">
               {mode === "signup" && (
                 <div className="flex flex-col gap-1.5">
@@ -227,7 +227,7 @@ export default function AuthPage() {
               </button>
             </form>
 
-            {/* Toggle */}
+            {}
             <p className="text-sm text-center text-[var(--text-muted)] mt-6">
               {mode === "login" ? "Don't have an account?" : "Already have an account?"}{" "}
               <button
@@ -240,7 +240,7 @@ export default function AuthPage() {
           </>
         )}
 
-        {/* Privacy Policy Link */}
+        {}
         <div className="mt-8 text-center">
           <Link to="/privacy" className="text-xs text-[var(--text-muted)] hover:text-brand-500 transition-colors">
             Privacy Policy & Terms

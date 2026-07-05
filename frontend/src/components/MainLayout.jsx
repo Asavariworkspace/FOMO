@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Outlet, Link, NavLink } from "react-router-dom";
+import { Outlet, Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useSocket } from "../context/SocketContext";
 import Avatar from "./Avatar";
@@ -41,6 +41,8 @@ const NAV_LINKS = [
 
 export default function MainLayout() {
   const { user, token, logout } = useAuth();
+  const location = useLocation();
+  const isFullWidthPage = location.pathname.startsWith("/messages") || location.pathname.startsWith("/collaborations");
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -53,7 +55,6 @@ export default function MainLayout() {
   
   const [combinedNotifications, setCombinedNotifications] = useState([]);
 
-  // Theme toggle state
   const [theme, setTheme] = useState(localStorage.getItem("theme") || "dark");
 
   useEffect(() => {
@@ -65,7 +66,6 @@ export default function MainLayout() {
     localStorage.setItem("theme", theme);
   }, [theme]);
 
-  // Fetch pending collaborations
   useEffect(() => {
     if (!token) return;
     fetch(`${API}/collaborations`, { headers: { Authorization: `Bearer ${token}` } })
@@ -139,7 +139,7 @@ export default function MainLayout() {
   return (
     <div className="min-h-screen bg-[var(--surface-primary)] text-[var(--text-primary)]">
       
-      {/* Toast Notification display */}
+      {}
       {realtimeNotifications?.length > 0 && (
         <div className="fixed top-[70px] right-4 z-50 flex flex-col gap-2">
           {realtimeNotifications.map(n => (
@@ -151,7 +151,7 @@ export default function MainLayout() {
         </div>
       )}
 
-      {/* Navbar */}
+      {}
       <nav className="fixed top-0 left-0 right-0 h-[60px] bg-[var(--surface-primary)] border-b border-[var(--border-default)] z-40 flex items-center px-4 gap-4">
         <button onClick={() => setDrawerOpen(p => !p)} className="w-8 h-8 flex flex-col justify-center gap-1.5" aria-label="Toggle Navigation Menu">
           <span className={`block h-px bg-[var(--text-secondary)] transition-all duration-200 ${drawerOpen ? "rotate-45 translate-y-[7px]" : ""}`} />
@@ -219,7 +219,7 @@ export default function MainLayout() {
         </div>
       </nav>
 
-      {/* Drawer */}
+      {}
       <aside className={`fixed top-[60px] left-0 h-[calc(100vh-60px)] w-[260px] bg-[var(--surface-primary)] border-r border-[var(--border-default)] z-30 transition-transform duration-200 ${drawerOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <nav className="flex flex-col py-2">
           {NAV_LINKS.map(link => (
@@ -244,67 +244,68 @@ export default function MainLayout() {
 
       {drawerOpen && <div className="fixed inset-0 z-20 top-[60px] bg-black/10" onClick={() => setDrawerOpen(false)} />}
 
-      {/* Layout */}
+      {}
       <div className="pt-[60px] flex">
-        <main className="flex-1 max-w-3xl mx-auto px-4 py-6">
+        <main className={`flex-1 px-4 py-6 ${isFullWidthPage ? "w-full" : "max-w-3xl mx-auto"}`}>
           <Outlet />
         </main>
 
-        {/* Right sidebar */}
-        <aside className="w-[300px] shrink-0 border-l border-[var(--border-default)] sticky top-[60px] h-[calc(100vh-60px)] overflow-y-auto px-4 py-5 hidden lg:block bg-[var(--surface-primary)]">
-          <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Notifications</p>
-          <div className="flex flex-col gap-1 mb-6">
-            {combinedNotifications.length > 0 ? (
-              combinedNotifications.map(n => (
-                <div key={n.id} className={`px-3 py-2.5 rounded-md text-xs flex items-start gap-2 ${n.unread ? "bg-brand-500/5 text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}>
-                  {n.unread && <span className="w-1.5 h-1.5 rounded-full bg-brand-500 mt-1 shrink-0" />}
-                  <div className={n.unread ? "" : "pl-3.5"}>
-                    <p>{n.text}</p>
-                    <p className="text-[var(--text-muted)] mt-0.5">{n.time}</p>
+        {!isFullWidthPage && (
+          <aside className="w-[300px] shrink-0 border-l border-[var(--border-default)] sticky top-[60px] h-[calc(100vh-60px)] overflow-y-auto px-4 py-5 hidden lg:block bg-[var(--surface-primary)]">
+            <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Notifications</p>
+            <div className="flex flex-col gap-1 mb-6">
+              {combinedNotifications.length > 0 ? (
+                combinedNotifications.map(n => (
+                  <div key={n.id} className={`px-3 py-2.5 rounded-md text-xs flex items-start gap-2 ${n.unread ? "bg-brand-500/5 text-[var(--text-primary)]" : "text-[var(--text-muted)]"}`}>
+                    {n.unread && <span className="w-1.5 h-1.5 rounded-full bg-brand-500 mt-1 shrink-0" />}
+                    <div className={n.unread ? "" : "pl-3.5"}>
+                      <p>{n.text}</p>
+                      <p className="text-[var(--text-muted)] mt-0.5">{n.time}</p>
+                    </div>
                   </div>
-                </div>
-              ))
-            ) : (
-              <p className="text-xs text-[var(--text-muted)] px-3">No new notifications.</p>
-            )}
-          </div>
-
-          <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Trending Tags</p>
-          <div className="flex flex-wrap gap-2 mb-6">
-            {exploreTopics.slice(0, 8).map(tag => (
-              <Link 
-                key={tag} 
-                to={`/home?tag=${encodeURIComponent(tag)}`}
-                className="text-xs px-2.5 py-1 rounded bg-[var(--surface-tertiary)] text-[var(--text-secondary)] hover:text-brand-400 hover:bg-brand-500/10 transition-colors"
-              >
-                #{tag}
-              </Link>
-            ))}
-            {exploreTopics.length === 0 && <p className="text-xs text-[var(--text-muted)]">No tags yet.</p>}
-          </div>
-
-          <div className="pt-5 border-t border-[var(--border-default)]">
-            <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Who to follow</p>
-            <div className="flex flex-col gap-3">
-              {explorePeople.slice(0, 5).map(u => (
-                <div key={u.username} className="flex items-center gap-2.5">
-                  <Avatar name={u.name} src={u.avatar_url} size="sm" />
-                  <div className="flex-1 min-w-0">
-                    <Link to={`/profile/${u.username}`} className="text-xs font-medium text-[var(--text-primary)] truncate hover:text-brand-400 block">{u.name}</Link>
-                    <p className="text-[10px] text-[var(--text-muted)]">@{u.username}</p>
-                  </div>
-                  <button
-                    onClick={() => handleFollowSidebar(u.user_id)}
-                    className={`text-xs px-2.5 py-1 border rounded transition-colors shrink-0 ${u.isFollowing ? "bg-brand-500/10 border-brand-500 text-brand-400" : "border-[var(--border-default)] text-[var(--text-secondary)] hover:border-brand-500 hover:text-brand-400"}`}
-                  >
-                    {u.isFollowing ? "Following" : "Follow"}
-                  </button>
-                </div>
-              ))}
-              {explorePeople.length === 0 && <p className="text-xs text-[var(--text-muted)]">No suggestions yet.</p>}
+                ))
+              ) : (
+                <p className="text-xs text-[var(--text-muted)] px-3">No new notifications.</p>
+              )}
             </div>
-          </div>
-        </aside>
+
+            <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Trending Tags</p>
+            <div className="flex flex-wrap gap-2 mb-6">
+              {exploreTopics.slice(0, 8).map(tag => (
+                <Link 
+                  key={tag} 
+                  to={`/home?tag=${encodeURIComponent(tag)}`}
+                  className="text-xs px-2.5 py-1 rounded bg-[var(--surface-tertiary)] text-[var(--text-secondary)] hover:text-brand-400 hover:bg-brand-500/10 transition-colors"
+                >
+                  #{tag}
+                </Link>
+              ))}
+              {exploreTopics.length === 0 && <p className="text-xs text-[var(--text-muted)]">No tags yet.</p>}
+            </div>
+
+            <div className="pt-5 border-t border-[var(--border-default)]">
+              <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-3">Who to follow</p>
+              <div className="flex flex-col gap-3">
+                {explorePeople.slice(0, 5).map(u => (
+                  <div key={u.username} className="flex items-center gap-2.5">
+                    <Avatar name={u.name} src={u.avatar_url} size="sm" />
+                    <div className="flex-1 min-w-0">
+                      <Link to={`/profile/${u.username}`} className="text-xs font-medium text-[var(--text-primary)] truncate hover:text-brand-400 block">{u.name}</Link>
+                      <p className="text-[10px] text-[var(--text-muted)]">@{u.username}</p>
+                    </div>
+                    <button
+                      onClick={() => handleFollowSidebar(u.user_id)}
+                      className={`text-xs px-2.5 py-1 border rounded transition-colors shrink-0 ${u.isFollowing ? "bg-brand-500/10 border-brand-500 text-brand-400" : "border-[var(--border-default)] text-[var(--text-secondary)] hover:border-brand-500 hover:text-brand-400"}`}
+                    >
+                      {u.isFollowing ? "Following" : "Follow"}
+                    </button>
+                  </div>
+                ))}
+                {explorePeople.length === 0 && <p className="text-xs text-[var(--text-muted)]">No suggestions yet.</p>}
+              </div>
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   );

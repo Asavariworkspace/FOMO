@@ -1,6 +1,5 @@
 const pool = require('../db/index');
 
-// Create a new post
 const createPost = async (req, res) => {
   const userId = req.user.id;
   const { content, type, tags, media_urls, external_link } = req.body;
@@ -13,7 +12,6 @@ const createPost = async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Insert post
     const postResult = await client.query(
       `INSERT INTO posts (user_id, type, content, media_urls, external_link)
        VALUES ($1, $2, $3, $4, $5) 
@@ -28,7 +26,6 @@ const createPost = async (req, res) => {
     );
     const post = postResult.rows[0];
 
-    // Handle tags if any
     const insertedTags = [];
     if (tags && Array.isArray(tags) && tags.length > 0) {
       for (const tag of tags) {
@@ -52,8 +49,7 @@ const createPost = async (req, res) => {
     }
 
     await client.query('COMMIT');
-    
-    // Fetch user details to return full post object
+
     const userResult = await client.query(
       `SELECT u.name, p.username, p.avatar_url 
        FROM users u 
@@ -97,6 +93,7 @@ const formatPosts = async (rows) => {
       time: row.time,
       likes: row.likes,
       comments: row.comments,
+      views: row.views || 0,
       media_urls: parsedMedia,
       external_link: row.external_link,
       is_saved: row.is_saved,
@@ -134,13 +131,12 @@ const formatPosts = async (rows) => {
   return posts;
 };
 
-// Get feed (all posts)
 const getFeed = async (req, res) => {
   const userId = req.user.id;
   try {
     const feedResult = await pool.query(
       `SELECT 
-        p.id, p.type, p.content, p.created_at as time, p.likes_count as likes, p.comments_count as comments,
+        p.id, p.type, p.content, p.created_at as time, p.likes_count as likes, p.comments_count as comments, p.views,
         p.media_urls, p.external_link,
         u.name as user_name, pr.username as user_username, pr.avatar_url as user_avatar_url,
         EXISTS(SELECT 1 FROM bookmarks WHERE user_id = $1 AND post_id = p.id) as is_saved,
@@ -162,7 +158,6 @@ const getFeed = async (req, res) => {
   }
 };
 
-// Get saved posts for user
 const getSavedPosts = async (req, res) => {
   const userId = req.user.id;
   try {
@@ -190,7 +185,6 @@ const getSavedPosts = async (req, res) => {
   }
 };
 
-// Toggle save/bookmark post
 const toggleSavePost = async (req, res) => {
   const userId = req.user.id;
   const { postId } = req.params;
@@ -213,7 +207,6 @@ const toggleSavePost = async (req, res) => {
   }
 };
 
-// Toggle like post
 const toggleLikePost = async (req, res) => {
   const userId = req.user.id;
   const { postId } = req.params;
@@ -228,21 +221,20 @@ const toggleLikePost = async (req, res) => {
 
     let isLiked = false;
     if (checkLike.rows.length > 0) {
-      // Unlike
+      
       await client.query('DELETE FROM post_likes WHERE user_id = $1 AND post_id = $2', [userId, postId]);
       await client.query('UPDATE posts SET likes_count = GREATEST(0, likes_count - 1) WHERE id = $1', [postId]);
     } else {
-      // Like
+      
       await client.query('INSERT INTO post_likes (user_id, post_id) VALUES ($1, $2)', [userId, postId]);
       await client.query('UPDATE posts SET likes_count = likes_count + 1 WHERE id = $1', [postId]);
       isLiked = true;
 
-      // Notify post owner
       const postOwnerResult = await client.query('SELECT user_id FROM posts WHERE id = $1', [postId]);
       if (postOwnerResult.rows.length > 0) {
         const postOwnerId = postOwnerResult.rows[0].user_id;
         if (postOwnerId !== userId) {
-          // Get liking user name
+          
           const userResult = await client.query('SELECT name FROM users WHERE id = $1', [userId]);
           const likingUserName = userResult.rows[0]?.name || 'Someone';
           await client.query(
@@ -254,7 +246,6 @@ const toggleLikePost = async (req, res) => {
       }
     }
 
-    // Get current likes count
     const countResult = await client.query('SELECT likes_count FROM posts WHERE id = $1', [postId]);
     const likesCount = countResult.rows[0]?.likes_count || 0;
 
@@ -269,7 +260,6 @@ const toggleLikePost = async (req, res) => {
   }
 };
 
-// Filter posts by tag
 const filterPostsByTag = async (req, res) => {
   const userId = req.user.id;
   const { tagName } = req.params;
@@ -299,7 +289,6 @@ const filterPostsByTag = async (req, res) => {
   }
 };
 
-// Report post
 const reportPost = async (req, res) => {
   const userId = req.user.id;
   const { postId } = req.params;
@@ -308,7 +297,7 @@ const reportPost = async (req, res) => {
   if (!reason) return res.status(400).json({ message: 'Reason is required' });
 
   try {
-    // Get post owner ID
+    
     const ownerResult = await pool.query('SELECT user_id FROM posts WHERE id = $1', [postId]);
     if (ownerResult.rows.length === 0) return res.status(404).json({ message: 'Post not found' });
     const postOwnerId = ownerResult.rows[0].user_id;
@@ -326,11 +315,10 @@ const reportPost = async (req, res) => {
   }
 };
 
-// Upload media attachment to Cloudinary
 const uploadMediaFile = async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ message: 'No file uploaded' });
-    // multer-storage-cloudinary puts the secure URL in req.file.path
+    
     const url = req.file.path || req.file.secure_url;
     res.json({ url });
   } catch (err) {
@@ -339,7 +327,6 @@ const uploadMediaFile = async (req, res) => {
   }
 };
 
-// Delete post (soft delete)
 const deletePost = async (req, res) => {
   const userId = req.user.id;
   const { postId } = req.params;
@@ -361,7 +348,6 @@ const deletePost = async (req, res) => {
   }
 };
 
-// Increment post views
 const incrementView = async (req, res) => {
   const { postId } = req.params;
 
@@ -374,13 +360,12 @@ const incrementView = async (req, res) => {
   }
 };
 
-// Get posts by username (for profile page)
 const getPostsByUsername = async (req, res) => {
   const viewerId = req.user.id;
   const { username } = req.params;
 
   try {
-    // Resolve username to user_id
+    
     const profileResult = await pool.query(
       'SELECT user_id FROM profiles WHERE username = $1',
       [username]
@@ -414,6 +399,33 @@ const getPostsByUsername = async (req, res) => {
   }
 };
 
+const getTrending = async (req, res) => {
+  const userId = req.user.id;
+  try {
+    const trendingResult = await pool.query(
+      `SELECT 
+        p.id, p.type, p.content, p.created_at as time, p.likes_count as likes, p.comments_count as comments, p.views,
+        p.media_urls, p.external_link,
+        u.name as user_name, pr.username as user_username, pr.avatar_url as user_avatar_url,
+        EXISTS(SELECT 1 FROM bookmarks WHERE user_id = $1 AND post_id = p.id) as is_saved,
+        EXISTS(SELECT 1 FROM post_likes WHERE user_id = $1 AND post_id = p.id) as is_liked
+       FROM posts p
+       JOIN users u ON p.user_id = u.id
+       JOIN profiles pr ON u.id = pr.user_id
+       WHERE p.is_deleted = FALSE
+       ORDER BY COALESCE(p.views, 0) DESC, p.created_at DESC
+       LIMIT 50`,
+      [userId]
+    );
+
+    const posts = await formatPosts(trendingResult.rows);
+    res.json(posts);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to fetch trending feed' });
+  }
+};
+
 module.exports = { 
   createPost, 
   getFeed, 
@@ -425,5 +437,6 @@ module.exports = {
   uploadMediaFile,
   deletePost,
   incrementView,
-  getPostsByUsername
+  getPostsByUsername,
+  getTrending
 };

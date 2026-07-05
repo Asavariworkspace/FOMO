@@ -10,8 +10,6 @@ const TYPE_LABELS = {
   project: { label: "Project", color: "bg-success/10 text-success" }
 };
 
-
-
 function CommentNode({ comment, onReplySubmitted, onDeleteComment }) {
   const { token, user } = useAuth();
   const [showReplyForm, setShowReplyForm] = useState(false);
@@ -182,13 +180,11 @@ function PostCard({ post, onTagClick, onDeletePost }) {
       navigate(`/home?tag=${encodeURIComponent(tag)}`);
     }
   };
-  
-  // Likes and Saves
+
   const [liked, setLiked] = useState(post.is_liked);
   const [likes, setLikes] = useState(Number(post.likes) || 0);
   const [saved, setSaved] = useState(post.is_saved);
 
-  // Comments
   const [commentsExpanded, setCommentsExpanded] = useState(false);
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -209,7 +205,6 @@ function PostCard({ post, onTagClick, onDeletePost }) {
   }, []);
   const [newCommentText, setNewCommentText] = useState("");
 
-  // Modals & Panels
   const [shareOpen, setShareOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -368,7 +363,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
   return (
     <div ref={postCardRef} className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-md p-4 flex flex-col gap-3 hover:border-[var(--border-strong)] transition-colors relative">
       
-      {/* Post Header */}
+      {}
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-2.5">
           <Link to={`/profile/${post.user?.username}`}>
@@ -407,10 +402,10 @@ function PostCard({ post, onTagClick, onDeletePost }) {
         </div>
       </div>
 
-      {/* Main Content */}
+      {}
       <p className="text-sm text-[var(--text-secondary)] leading-relaxed whitespace-pre-wrap">{post.content}</p>
 
-      {/* Media Attachments Grid */}
+      {}
       {Array.isArray(post.media_urls) && post.media_urls.length > 0 && (
         <div className={`grid gap-2 mt-1 ${post.media_urls.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
           {post.media_urls.map((url, i) => {
@@ -428,7 +423,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
         </div>
       )}
 
-      {/* Project details */}
+      {}
       {post.type === "project" && post.external_link && (
         <div className="mt-1 p-2.5 rounded bg-[var(--surface-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-4">
           <span className="text-xs text-[var(--text-secondary)] truncate font-mono">{post.external_link}</span>
@@ -443,7 +438,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
         </div>
       )}
 
-      {/* Tags */}
+      {}
       {post.tags && post.tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5 mt-1">
           {post.tags.map(tag => (
@@ -458,7 +453,7 @@ function PostCard({ post, onTagClick, onDeletePost }) {
         </div>
       )}
 
-      {/* Action Bar */}
+      {}
       <div className="flex items-center gap-4 pt-1 border-t border-[var(--border-default)]">
         <button
           onClick={handleLike}

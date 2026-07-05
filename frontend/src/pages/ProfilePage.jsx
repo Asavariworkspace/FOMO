@@ -6,7 +6,7 @@ import Avatar from "../components/Avatar";
 import PostCard from "../components/PostCard";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
-const TABS = ["Profile", "Posts", "Projects", "Contributions", "Collaborations"];
+const TABS = ["Profile", "Posts", "Projects", "Collaborations"];
 
 const getAge = (dobString) => {
   if (!dobString) return "";
@@ -20,7 +20,6 @@ const getAge = (dobString) => {
   return age;
 };
 
-
 export default function ProfilePage() {
   const { user: authUser, token } = useAuth();
   const { socket } = useSocket() || {};
@@ -29,6 +28,25 @@ export default function ProfilePage() {
   const [collabRequested, setCollabRequested] = useState(false);
   const [showCollabModal, setShowCollabModal] = useState(false);
   const [myProjects, setMyProjects] = useState([]);
+  const [followModalType, setFollowModalType] = useState(null);
+  const [followModalData, setFollowModalData] = useState([]);
+  const [loadingFollowData, setLoadingFollowData] = useState(false);
+
+  const openFollowModal = async (type) => {
+    setFollowModalType(type);
+    setLoadingFollowData(true);
+    try {
+      const res = await fetch(`${API}/profile/me/${type}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setFollowModalData(data);
+      }
+    } catch {} finally {
+      setLoadingFollowData(false);
+    }
+  };
 
   useEffect(() => {
     if (showCollabModal && token) {
@@ -133,7 +151,6 @@ export default function ProfilePage() {
   const isOwn = !username || username === authUser?.username;
   const resolvedUsername = username || authUser?.username;
 
-  // Fetch profile
   useEffect(() => {
     setLoading(true);
     setError("");
@@ -153,7 +170,6 @@ export default function ProfilePage() {
       .catch(e => { setError(e.message); setLoading(false); });
   }, [resolvedUsername, token, isOwn]);
 
-  // Fetch posts when Posts or Projects tab is active
   useEffect(() => {
     if ((activeTab !== "Posts" && activeTab !== "Projects") || !resolvedUsername) return;
     setPostsLoading(true);
@@ -215,7 +231,6 @@ export default function ProfilePage() {
       );
     }
 
-    // Profile tab
     return (
       <div className="mt-6 flex flex-col sm:flex-row gap-6 items-start">
         <Avatar name={profile.name} src={profile.avatar_url} size="lg" />
@@ -224,13 +239,25 @@ export default function ProfilePage() {
           <p className="text-sm text-[var(--text-muted)] mb-3">@{profile.username}</p>
           {profile.bio && <p className="text-sm text-[var(--text-secondary)] mb-4 whitespace-pre-wrap leading-relaxed">{profile.bio}</p>}
 
-          {/* Stats */}
+          {}
           <div className="flex flex-wrap gap-x-6 gap-y-1.5 text-sm mb-4">
-            <div><span className="font-bold text-[var(--text-primary)]">{profile.followersCount ?? 0}</span> <span className="text-[var(--text-muted)]">Followers</span></div>
-            <div><span className="font-bold text-[var(--text-primary)]">{profile.followingCount ?? 0}</span> <span className="text-[var(--text-muted)]">Following</span></div>
+            <button 
+              onClick={() => isOwn && openFollowModal("followers")} 
+              className={`hover:underline flex gap-1 ${isOwn ? "cursor-pointer text-[var(--text-primary)]" : "cursor-default text-[var(--text-primary)]"}`}
+            >
+              <span className="font-bold">{profile.followersCount ?? 0}</span> 
+              <span className="text-[var(--text-muted)]">Followers</span>
+            </button>
+            <button 
+              onClick={() => isOwn && openFollowModal("following")} 
+              className={`hover:underline flex gap-1 ${isOwn ? "cursor-pointer text-[var(--text-primary)]" : "cursor-default text-[var(--text-primary)]"}`}
+            >
+              <span className="font-bold">{profile.followingCount ?? 0}</span> 
+              <span className="text-[var(--text-muted)]">Following</span>
+            </button>
           </div>
 
-          {/* GitHub */}
+          {}
           <div className="mb-4">
             <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1">GitHub</p>
             {profile.github_connected && profile.github_username ? (
@@ -249,7 +276,7 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {/* Skills */}
+          {}
           {profile.skills?.length > 0 && (
             <div className="mb-4">
               <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">Skills</p>
@@ -259,7 +286,7 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* Achievements */}
+          {}
           {profile.achievements && (
             <div className="mb-4">
               <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1.5">Achievements</p>
@@ -267,13 +294,13 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* DOB */}
+          {}
           {profile.dob && (
             <p className="text-xs text-[var(--text-muted)]">Age: {getAge(profile.dob)} years</p>
           )}
         </div>
 
-        {/* Action buttons for other profiles */}
+        {}
         {!isOwn && (
           <div className="flex flex-col gap-2 shrink-0 w-full sm:w-auto mt-2">
             <button onClick={handleFollow}
@@ -281,7 +308,7 @@ export default function ProfilePage() {
               {profile.isFollowing ? "Following" : "Follow"}
             </button>
             <button 
-              onClick={() => navigate("/messages")}
+              onClick={() => navigate(`/messages?userId=${profile.user_id}`)}
               className="px-5 py-2 text-sm font-semibold rounded-lg border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors"
             >
               Message
@@ -295,7 +322,7 @@ export default function ProfilePage() {
           </div>
         )}
 
-        {/* Edit button for own profile */}
+        {}
         {isOwn && (
           <div className="shrink-0">
             <Link to="/edit-profile" className="px-4 py-2 text-sm font-semibold rounded-lg border border-[var(--border-default)] text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors inline-block">Edit Profile</Link>
@@ -307,7 +334,7 @@ export default function ProfilePage() {
 
   return (
     <>
-      {/* Tabs */}
+      {}
       <div className="flex gap-1 border-b border-[var(--border-default)] mb-2">
         {TABS.map(tab => (
           <button key={tab} onClick={() => setActiveTab(tab)}
@@ -363,6 +390,48 @@ export default function ProfilePage() {
                 Cancel
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {followModalType && (
+        <div className="fixed inset-0 flex items-center justify-center bg-black/60 z-50 p-4 backdrop-blur-sm animate-fadeIn">
+          <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-xl max-w-sm w-full p-6 space-y-4 shadow-lg">
+            <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2.5">
+              <h3 className="text-sm font-bold text-[var(--text-primary)] uppercase tracking-wider">
+                {followModalType === "followers" ? "Followers" : "Following"}
+              </h3>
+              <button 
+                onClick={() => setFollowModalType(null)}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                ✕
+              </button>
+            </div>
+
+            {loadingFollowData ? (
+              <p className="text-xs text-[var(--text-muted)] text-center py-6">Loading...</p>
+            ) : followModalData.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] text-center py-6">No users found.</p>
+            ) : (
+              <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                {followModalData.map(u => (
+                  <div key={u.id} className="flex items-center justify-between">
+                    <Link 
+                      to={`/profile/${u.username}`} 
+                      onClick={() => setFollowModalType(null)}
+                      className="flex items-center gap-2.5 hover:opacity-90"
+                    >
+                      <Avatar name={u.name} src={u.avatar_url} size="sm" />
+                      <div>
+                        <p className="text-xs font-semibold text-[var(--text-primary)]">{u.name}</p>
+                        <p className="text-[10px] text-[var(--text-muted)]">@{u.username}</p>
+                      </div>
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

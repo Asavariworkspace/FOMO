@@ -63,11 +63,9 @@ export default function CollaborationsPage() {
   const inviteUser = searchParams.get("inviteUser");
   const inviteName = searchParams.get("name") || inviteUser;
 
-  // Projects list
   const [projects, setProjects] = useState([]);
   const [pendingRequests, setPendingRequests] = useState([]);
 
-  // Active Workspace Detail parameters
   const [activeProjectId, setActiveProjectId] = useState(null);
   const [activeProject, setActiveProject] = useState(null);
   const [activeMembers, setActiveMembers] = useState([]);
@@ -77,25 +75,21 @@ export default function CollaborationsPage() {
 
   const [workspaceTab, setWorkspaceTab] = useState("overview");
 
-  // Project creation form states
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newRepo, setNewRepo] = useState("");
   const [githubConnected, setGithubConnected] = useState(!!user?.github_connected);
 
-  // Invite Modal State
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [inviteUsernameInput, setInviteUsernameInput] = useState("");
 
-  // Chat filter parameters
   const [chatFilter, setChatFilter] = useState("all");
   const [chatInput, setChatInput] = useState("");
   const [selectedChatCategory, setSelectedChatCategory] = useState("chat");
   const [editingChatTitle, setEditingChatTitle] = useState(false);
   const [tempChatTitle, setTempChatTitle] = useState("");
 
-  // Kanban task parameters
   const [newTaskText, setNewTaskText] = useState("");
   const [taskColumnInput, setTaskColumnInput] = useState("");
 
@@ -106,7 +100,6 @@ export default function CollaborationsPage() {
     setTimeout(() => setToastMessage(""), 4000);
   };
 
-  // Fetch workspaces list on mount
   const fetchWorkspaces = useCallback(async () => {
     try {
       const res = await fetch(`${API}/collaborations`, {
@@ -120,7 +113,7 @@ export default function CollaborationsPage() {
         throw new Error();
       }
     } catch {
-      // Fallback local storage sync
+      
       const saved = localStorage.getItem("collab_projects");
       const list = saved ? JSON.parse(saved) : INITIAL_COLLABORATIONS;
       setProjects(list);
@@ -132,7 +125,6 @@ export default function CollaborationsPage() {
     fetchWorkspaces();
   }, [fetchWorkspaces]);
 
-  // Fetch active workspace details on selection
   const fetchActiveWorkspaceDetails = useCallback(async (projectId) => {
     try {
       const res = await fetch(`${API}/collaborations/${projectId}`, {
@@ -149,7 +141,7 @@ export default function CollaborationsPage() {
         throw new Error();
       }
     } catch {
-      // Fallback local storage query
+      
       const localProj = projects.find(p => p.id === projectId || p.id === Number(projectId));
       if (localProj) {
         setActiveProject(localProj);
@@ -167,7 +159,6 @@ export default function CollaborationsPage() {
     }
   }, [activeProjectId, fetchActiveWorkspaceDetails]);
 
-  // Socket event listeners for active project
   useEffect(() => {
     if (activeProjectId && socket) {
       socket.emit('join_project_room', activeProjectId);
@@ -200,7 +191,6 @@ export default function CollaborationsPage() {
     }
   }, [activeProjectId, socket, fetchActiveWorkspaceDetails]);
 
-  // Mark messages as read when viewing chat
   useEffect(() => {
     if (workspaceTab === 'chat' && socket && activeChatMessages.length > 0) {
       activeChatMessages.forEach(msg => {
@@ -213,7 +203,6 @@ export default function CollaborationsPage() {
     }
   }, [workspaceTab, activeChatMessages, socket, user?.id, activeProjectId]);
 
-  // Accept Invite Action
   const handleAcceptInvite = async (projectId) => {
     try {
       const res = await fetch(`${API}/collaborations/${projectId}/accept`, {
@@ -229,7 +218,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Decline Invite Action
   const handleDeclineInvite = async (projectId) => {
     try {
       const res = await fetch(`${API}/collaborations/${projectId}/decline`, {
@@ -245,12 +233,10 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Connect GitHub actual OAuth
   const handleConnectGithub = () => {
     window.location.href = `${API}/auth/github/connect?token=${token}`;
   };
 
-  // Submit project creation
   const handleCreateProject = async (e) => {
     e.preventDefault();
     if (!newTitle.trim() || !newRepo.trim()) {
@@ -288,7 +274,7 @@ export default function CollaborationsPage() {
         throw new Error();
       }
     } catch {
-      // Local storage fallback fallback logic
+      
       const createdProject = {
         id: Date.now(),
         title: newTitle.trim(),
@@ -312,7 +298,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Invite user process
   const handleInviteUser = async (project) => {
     try {
       const res = await fetch(`${API}/collaborations/${project.id}/invite`, {
@@ -333,7 +318,7 @@ export default function CollaborationsPage() {
         triggerAlert(errorData.message || "Failed to invite member.");
       }
     } catch {
-      // Local storage fallback logic
+      
       const updated = projects.map(p => {
         if (p.id === project.id) {
           if (p.members.some(m => m.username === inviteUser)) return p;
@@ -361,7 +346,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Invite trigger from within active workspace popup
   const handlePopupInviteSubmit = async (e) => {
     e.preventDefault();
     if (!inviteUsernameInput.trim() || !activeProjectId) return;
@@ -388,7 +372,7 @@ export default function CollaborationsPage() {
         triggerAlert(err.message || "Invite failed.");
       }
     } catch {
-      // Local storage fallback logic
+      
       const updated = projects.map(p => {
         if (p.id === activeProjectId) {
           if (p.members.some(m => m.username === username)) return p;
@@ -418,7 +402,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Chat message submit
   const handleSendChatMessage = async (e) => {
     e.preventDefault();
     if (!chatInput.trim() || !activeProjectId) return;
@@ -444,7 +427,7 @@ export default function CollaborationsPage() {
         fetchActiveWorkspaceDetails(activeProjectId);
       }
     } catch {
-      // Local storage fallback logic
+      
       const newMessage = {
         id: Date.now(),
         sender: "You",
@@ -467,7 +450,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Rename group chat title
   const handleSaveChatTitle = async () => {
     if (!tempChatTitle.trim()) return;
 
@@ -486,7 +468,7 @@ export default function CollaborationsPage() {
         fetchActiveWorkspaceDetails(activeProjectId);
       }
     } catch {
-      // Local storage fallback logic
+      
       const updated = projects.map(p => {
         if (p.id === activeProjectId) {
           return { ...p, chatTitle: tempChatTitle.trim() };
@@ -501,7 +483,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Add Kanban task
   const handleAddTask = async (columnId) => {
     if (!newTaskText.trim()) return;
 
@@ -522,7 +503,7 @@ export default function CollaborationsPage() {
         if (socket) socket.emit('task_update', { projectId: activeProjectId });
       }
     } catch {
-      // Local storage fallback logic
+      
       const newTask = {
         id: Date.now(),
         title: newTaskText.trim(),
@@ -548,7 +529,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Shift Kanban task status lane
   const handleShiftTask = async (taskId, targetStatus) => {
     try {
       const res = await fetch(`${API}/collaborations/${activeProjectId}/tasks/${taskId}`, {
@@ -564,7 +544,7 @@ export default function CollaborationsPage() {
         fetchActiveWorkspaceDetails(activeProjectId);
       }
     } catch {
-      // Local storage fallback logic
+      
       const updated = projects.map(p => {
         if (p.id === activeProjectId) {
           const task = p.tasks.find(t => t.id === taskId);
@@ -583,7 +563,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Shift Kanban task order display position
   const handleMoveTaskOrder = async (taskId, direction) => {
     try {
       const res = await fetch(`${API}/collaborations/tasks/${taskId}/reorder`, {
@@ -599,7 +578,7 @@ export default function CollaborationsPage() {
         fetchActiveWorkspaceDetails(activeProjectId);
       }
     } catch {
-      // Local storage fallback logic
+      
       const updated = projects.map(p => {
         if (p.id === activeProjectId) {
           const idx = p.tasks.findIndex(t => t.id === taskId);
@@ -624,7 +603,6 @@ export default function CollaborationsPage() {
     }
   };
 
-  // Renders a horizontal contributions graph chart
   const renderGithubContributionGraph = () => {
     const contributions = [
       { name: "You", percentage: 48, count: 32, color: "bg-brand-500" },
@@ -654,14 +632,14 @@ export default function CollaborationsPage() {
 
   return (
     <div className="w-full px-4 py-2">
-      {/* Toast Alert */}
+      {}
       {toastMessage && (
         <div className="fixed top-4 right-4 p-4 bg-brand-500 text-white rounded-lg shadow-lg z-50 text-xs font-semibold max-w-sm animate-fadeIn">
           {toastMessage}
         </div>
       )}
       {activeProjectId === null ? (
-        // ------------------ MAIN COLLABORATIONS PAGE ------------------
+        
         <div className="space-y-6">
           <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-4">
             <div>
@@ -676,7 +654,7 @@ export default function CollaborationsPage() {
             </button>
           </div>
 
-          {/* Pending Invitations list banner */}
+          {}
           {pendingRequests.length > 0 && (
             <div className="border border-brand-500/20 bg-brand-500/5 p-4 rounded-xl space-y-3">
               <h2 className="text-xs font-bold text-brand-400">Pending Collaboration Workspace Invites</h2>
@@ -707,7 +685,7 @@ export default function CollaborationsPage() {
             </div>
           )}
 
-          {/* Invite User redirect panel */}
+          {}
           {inviteUser && (
             <div className="p-5 border border-brand-500/20 bg-brand-500/5 rounded-lg space-y-3">
               <h2 className="text-xs font-bold text-brand-400">Invite Developer to Project</h2>
@@ -747,7 +725,7 @@ export default function CollaborationsPage() {
             </div>
           )}
 
-          {/* Project creation panel */}
+          {}
           {showCreateForm && (
             <div className="border border-[var(--border-default)] rounded-xl bg-[var(--surface-primary)] p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2">
@@ -832,7 +810,7 @@ export default function CollaborationsPage() {
             </div>
           )}
 
-          {/* Active Workspaces list */}
+          {}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {projects.map(p => (
               <div 
@@ -880,14 +858,14 @@ export default function CollaborationsPage() {
           </div>
         </div>
       ) : (
-        // ------------------ WORKSPACE ACTIVE STATE PANEL ------------------
+        
         activeProject && (
           <div className="space-y-4">
             
-            {/* Header toolbar */}
+            {}
             <div className="border border-[var(--border-default)] bg-[var(--surface-primary)] rounded-xl px-4 py-2 flex items-center justify-between shadow-sm animate-fadeIn">
               
-              {/* Horizontal Navigation: Small height */}
+              {}
               <div className="flex gap-1 text-xs font-semibold">
                 {[
                   { id: "overview", label: "Overview" },
@@ -910,7 +888,7 @@ export default function CollaborationsPage() {
                 ))}
               </div>
 
-              {/* Right Side: Small Title and Exit Cross */}
+              {}
               <div className="flex items-center gap-3">
                 <span className="text-[11px] font-bold text-[var(--text-muted)] tracking-wide">{activeProject.title}</span>
                 <button
@@ -923,16 +901,16 @@ export default function CollaborationsPage() {
               </div>
             </div>
 
-            {/* ACTIVE TAB VIEWS */}
+            {}
             {workspaceTab === "overview" && (
               <div className="space-y-4 animate-fadeIn">
-                {/* Description */}
+                {}
                 <div className="border border-[var(--border-default)] bg-[var(--surface-primary)] rounded-xl p-6 shadow-sm space-y-3">
                   <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">Project Description</h3>
                   <p className="text-sm text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">{activeProject.description || "No project description provided yet."}</p>
                 </div>
 
-                {/* Members list */}
+                {}
                 <div className="border border-[var(--border-default)] bg-[var(--surface-primary)] rounded-xl p-6 shadow-sm space-y-4">
                   <div className="flex items-center justify-between border-b border-[var(--border-default)] pb-2.5">
                     <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider">
@@ -998,7 +976,7 @@ export default function CollaborationsPage() {
             {workspaceTab === "chat" && (
               <div className="border border-[var(--border-default)] bg-[var(--surface-primary)] rounded-xl flex flex-col h-[550px] overflow-hidden shadow-sm animate-fadeIn">
                 
-                {/* Chat Title header bar */}
+                {}
                 <div className="p-3 border-b border-[var(--border-default)] flex items-center justify-between bg-[var(--surface-secondary)]/30">
                   <div className="flex-1 max-w-md">
                     {editingChatTitle ? (
@@ -1025,7 +1003,7 @@ export default function CollaborationsPage() {
                     )}
                   </div>
 
-                  {/* Category filters */}
+                  {}
                   <div className="flex items-center gap-1 overflow-x-auto max-w-lg">
                     <button
                       onClick={() => setChatFilter("all")}
@@ -1053,7 +1031,7 @@ export default function CollaborationsPage() {
                   </div>
                 </div>
 
-                {/* Messages feed */}
+                {}
                 <div className="flex-1 overflow-y-auto p-4 space-y-4">
                   {activeChatMessages
                     .filter(m => chatFilter === "all" || m.category === chatFilter)
@@ -1072,7 +1050,7 @@ export default function CollaborationsPage() {
                                 </span>
                               </div>
                               
-                              {/* Category Bubble */}
+                              {}
                               <div className={`p-2.5 rounded-xl text-xs leading-relaxed break-words border relative ${
                                 isMe 
                                   ? "bg-brand-500 text-white rounded-tr-none border-brand-500/30" 
@@ -1097,7 +1075,7 @@ export default function CollaborationsPage() {
                     })}
                 </div>
 
-                {/* Message form */}
+                {}
                 <form onSubmit={handleSendChatMessage} className="p-3 border-t border-[var(--border-default)] flex items-center gap-2 bg-[var(--surface-secondary)]/20">
                   <select
                     value={selectedChatCategory}
@@ -1138,7 +1116,7 @@ export default function CollaborationsPage() {
 
                   return (
                     <div key={columnId} className={`border rounded-xl flex flex-col justify-between overflow-hidden ${columnBg} shadow-sm h-full`}>
-                      {/* Header */}
+                      {}
                       <div className="p-3 border-b border-[var(--border-default)]/60 flex items-center justify-between">
                         <h3 className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                           {columnTitle}
@@ -1148,13 +1126,13 @@ export default function CollaborationsPage() {
                         </h3>
                       </div>
 
-                      {/* Scrollable short cards container */}
+                      {}
                       <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
                         {filteredTasks.map(task => (
                           <div key={task.id} className="border border-[var(--border-default)] bg-[var(--surface-primary)] p-3 rounded-lg shadow-sm flex flex-col justify-between gap-2.5 animate-fadeIn">
                             <p className="text-xs text-[var(--text-primary)] font-medium leading-relaxed">{task.title}</p>
                             
-                            {/* Order shifting and Status shifting toolbar */}
+                            {}
                             <div className="flex items-center justify-between pt-1 border-t border-[var(--border-default)]/40 text-[9px] text-[var(--text-muted)]">
                               <div className="flex items-center gap-1.5">
                                 <button
@@ -1196,7 +1174,7 @@ export default function CollaborationsPage() {
                         ))}
                       </div>
 
-                      {/* Quick Task Add */}
+                      {}
                       <div className="p-2 border-t border-[var(--border-default)] bg-[var(--surface-primary)]">
                         {taskColumnInput === columnId ? (
                           <div className="space-y-1.5">
@@ -1255,11 +1233,11 @@ export default function CollaborationsPage() {
 
             {workspaceTab === "github" && (
               <div className="space-y-4 animate-fadeIn">
-                {/* Graph */}
+                {}
                 {renderGithubContributionGraph()}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {/* Commits */}
+                  {}
                   <div className="md:col-span-2 border border-[var(--border-default)] bg-[var(--surface-primary)] rounded-xl p-5 shadow-sm space-y-4">
                     <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider border-b border-[var(--border-default)] pb-2">Recent Commits</h3>
                     <div className="divide-y divide-[var(--border-default)]/50">
@@ -1279,7 +1257,7 @@ export default function CollaborationsPage() {
                     </div>
                   </div>
 
-                  {/* Statistics */}
+                  {}
                   <div className="border border-[var(--border-default)] bg-[var(--surface-primary)] rounded-xl p-5 shadow-sm space-y-4">
                     <h3 className="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider border-b border-[var(--border-default)] pb-2">Repository Stats</h3>
                     <div className="space-y-4">
@@ -1308,7 +1286,7 @@ export default function CollaborationsPage() {
         )
       )}
 
-      {/* Invite Member Popup Modal */}
+      {}
       {showInviteModal && (
         <div className="fixed inset-0 flex items-center justify-center bg-black/60 z-50 p-4 backdrop-blur-sm animate-fadeIn">
           <div className="bg-[var(--surface-primary)] border border-[var(--border-default)] rounded-xl max-w-md w-full p-6 space-y-4 shadow-lg">

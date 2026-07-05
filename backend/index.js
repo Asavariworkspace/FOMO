@@ -14,8 +14,8 @@ const gitRoutes = require('./routes/git.routes');
 const postRoutes = require('./routes/post.routes');
 const commentRoutes = require('./routes/comment.routes');
 const collaborationRoutes = require('./routes/collaboration.routes');
+const messageRoutes = require('./routes/message.routes');
 
-// Initialize database tables
 const initDb = async () => {
   try {
     await pool.query(`
@@ -66,6 +66,25 @@ const initDb = async () => {
       );
 
       ALTER TABLE project_chat_messages ADD COLUMN IF NOT EXISTS read_by UUID[] DEFAULT '{}';
+
+      CREATE TABLE IF NOT EXISTS direct_conversations (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user1_id UUID REFERENCES users(id) ON DELETE CASCADE,
+        user2_id UUID REFERENCES users(id) ON DELETE CASCADE,
+        status VARCHAR(50) DEFAULT 'pending',
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE(user1_id, user2_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS direct_messages (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        conversation_id UUID REFERENCES direct_conversations(id) ON DELETE CASCADE,
+        sender_id UUID REFERENCES users(id) ON DELETE CASCADE,
+        content TEXT,
+        image_url VARCHAR(255),
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        read_by UUID[] DEFAULT '{}'
+      );
     `);
     console.log('Collaboration tables initialized successfully.');
   } catch (err) {
@@ -96,6 +115,7 @@ app.use('/profile', profileRoutes);
 app.use('/posts', postRoutes);
 app.use('/comments', commentRoutes);
 app.use('/collaborations', collaborationRoutes);
+app.use('/messages', messageRoutes);
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 

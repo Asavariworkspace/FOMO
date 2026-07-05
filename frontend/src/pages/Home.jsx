@@ -5,7 +5,7 @@ import PostCard from "../components/PostCard";
 import Composer from "../components/Composer";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
-const TABS = ["For You", "Trending", "Following", "Projects"];
+const TABS = ["For You", "Trending", "Projects"];
 
 export default function Home() {
   const { user, token } = useAuth();
@@ -30,6 +30,8 @@ export default function Home() {
     setLoading(true);
     const endpoint = activeTagFilter
       ? `${API}/posts/tag/${activeTagFilter}`
+      : activeTab === "Trending"
+      ? `${API}/posts/trending`
       : `${API}/posts/feed`;
     fetch(endpoint, { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
@@ -38,7 +40,7 @@ export default function Home() {
         setLoading(false); 
       })
       .catch(() => setLoading(false));
-  }, [token, activeTagFilter]);
+  }, [token, activeTagFilter, activeTab]);
 
   const handleTagClick = (tag) => {
     setSearchParams({ tag });
@@ -79,13 +81,15 @@ export default function Home() {
         ))}
       </div>
       
-      {activeTab === "For You" || activeTab === "Projects" ? (
+      {activeTab === "For You" || activeTab === "Projects" || activeTab === "Trending" ? (
         <>
-          <Composer 
-            user={user} 
-            defaultType={activeTab === "Projects" ? "project" : "post"}
-            onPostCreated={(newPost) => setPosts([newPost, ...posts])} 
-          />
+          {activeTab !== "Trending" && (
+            <Composer 
+              user={user} 
+              defaultType={activeTab === "Projects" ? "project" : "post"}
+              onPostCreated={(newPost) => setPosts([newPost, ...posts])} 
+            />
+          )}
           <div className="flex flex-col gap-4">
             {posts
               .filter(post => activeTab === "Projects" ? post.type === "project" : post.type === "post")

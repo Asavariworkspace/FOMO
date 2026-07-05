@@ -6,12 +6,9 @@ const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 require('dotenv').config();
 
-// Minimal serialize/deserialize needed for OAuth session flow
 passport.serializeUser((user, done) => done(null, user));
 passport.deserializeUser((obj, done) => done(null, obj));
 
-// Configures GitHub OAuth strategy with client credentials
-// Passes the GitHub profile and access token through to the callback handler
 passport.use(new GitHubStrategy({
     clientID: process.env.GITHUB_CLIENT_ID,
     clientSecret: process.env.GITHUB_CLIENT_SECRET,
@@ -23,8 +20,6 @@ passport.use(new GitHubStrategy({
   }
 ));
 
-// Middleware for the "connect" flow — verifies the user's JWT from the query param,
-// stores their userId and intent in the session so the callback knows to link (not login)
 const githubConnectInit = (req, res, next) => {
   const token = req.query.token;
   if (!token) return res.status(401).json({ message: 'No token provided' });
@@ -41,16 +36,11 @@ const githubConnectInit = (req, res, next) => {
   }
 };
 
-// Handles the redirect after GitHub OAuth completes
-// Checks session for intent — if 'connect', links GitHub to the existing user and returns to profile-setup
-// Otherwise finds existing user by email or creates a new one with auth_provider='github'
-// Generates JWT and redirects to frontend with token and user info as query params
 const githubCallback = async (req, res) => {
   try {
     const { profile, accessToken } = req.user;
     const githubUsername = profile.username;
 
-    // Connect flow: link GitHub to an already-authenticated user
     if (req.session.githubIntent === 'connect') {
       const userId = req.session.connectUserId;
       delete req.session.githubIntent;
@@ -64,7 +54,6 @@ const githubCallback = async (req, res) => {
       return res.redirect(`${process.env.CLIENT_URL}/profile-setup?github=connected`);
     }
 
-    // Login/signup flow
     const email = profile.emails && profile.emails.length > 0 ? profile.emails[0].value : null;
     const name = profile.displayName || profile.username;
 
